@@ -23,6 +23,9 @@
 .env.*
 !.env.TEMPLATE
 
+# credentials / handover sheet - never commit
+HYT-CREDENTIALS.md
+
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
