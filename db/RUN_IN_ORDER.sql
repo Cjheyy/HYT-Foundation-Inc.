@@ -1,23 +1,27 @@
 -- ============================================================================
--- HYT FOUNDATION - RUN THESE IN ORDER
+-- HYT FOUNDATION - EVERYTHING, IN ORDER, ONE PASTE
+-- ============================================================================
 --
--- EVERY STEP IN THIS FILE IS RE-RUNNABLE. You can paste the whole thing again
--- on a database where some steps already ran and nothing will double up.
+-- EVERY STEP IS RE-RUNNABLE. Paste the whole thing again on a database where
+-- some steps already ran and nothing doubles up:
 --
---   Columns  -> ADD COLUMN IF NOT EXISTS
---   Policies -> DROP POLICY IF EXISTS, then CREATE
---   Demo rows-> NOT EXISTS / ON CONFLICT guards
---   Mentors  -> the program is re-derived, not appended
+--   Columns   -> ADD COLUMN IF NOT EXISTS
+--   Policies  -> DROP POLICY IF EXISTS, then CREATE
+--   Demo rows -> NOT EXISTS / ON CONFLICT guards
+--   Mentors   -> the program is re-derived, not appended
+--   Demo users-> looked up by email first, created only when missing
 --
--- So: select all, paste, Run. One paste.
+-- WHERE
+--   Supabase dashboard > your project > SQL Editor > New query.
+--   Select all of this file, paste, Run. One go.
 --
--- Where: Supabase dashboard > your project > SQL Editor > New query.
+-- READING THE RESULT
+--   Each step prints verification tables. A result table = the step ran.
+--   A red error = stop and send it to me; do not paste the next step.
 --
--- Each step prints verification tables. A result table = the step ran. A red
--- error = stop and send it to me; do not paste the next step.
---
--- NOT INCLUDED: db/seed/DEMO_90_CLEANUP.sql. Only needed if you already ran
--- the OLD seed that used @hytfoundation.org student addresses. See the bottom.
+-- NOT INCLUDED
+--   db/seed/DEMO_90_CLEANUP.sql. Only needed if you already ran the OLD seed
+--   that used @hytfoundation.org STUDENT addresses. See the very bottom.
 -- ============================================================================
 
 
@@ -289,11 +293,12 @@ WHERE n.nspname = 'public' AND c.relname = 'ot_requests';
 -- ##
 -- ##  STEP 4 of 7   -   DEMO_10_SEED.sql
 -- ##
--- ##  The demo cohort: 9 students, 21 weekdays of attendance, daily reports,
---   absences, OT requests, 1 certificate.
+-- ##  The demo cohort: 3 demo OJT mentors, 9 OJT/Intern students, 21 weekdays
+--   of attendance, daily reports, absences, OT requests, 1 certificate.
 --
---   Each demo student's ROLE now follows the mentor's mentor_program:/n--   TRAINEE mentor -> Trainee student, OJT mentor -> OJT/Intern student.
---   That is what keeps the cohort out of the program-mismatch report.
+--   Section 0b creates its own demo mentors (demo.mentor1/2/3) scoped to
+--   OJT, and the students inherit that program. The REAL mentor1/2/3
+--   accounts and their Trainee students are not touched.
 --
 --   Re-runnable: every insert is guarded by NOT EXISTS / ON CONFLICT, and
 --   existing demo rows are updated in place.
@@ -306,9 +311,14 @@ WHERE n.nspname = 'public' AND c.relname = 'ot_requests';
 --
 -- WHAT THIS DOES
 --   Creates a self-contained demo cohort so every screen has something real to
---   show: nine student accounts spread across the three mentor accounts, one
+--   show: nine OJT/Intern students spread across three demo mentors, one
 --   published OJT posting, an OJT record each, about a month of attendance,
 --   daily reports, absence requests, OT requests and one issued certificate.
+--
+--   THE DEMO COHORT IS ISOLATED.
+--   Section 0b creates its own three OJT mentors (demo.mentor1/2/3). The real
+--   mentor1/2/3 accounts are never read, written or reassigned, so a real
+--   supervisor's roster stays exactly as it is.
 --
 --   THE PROGRAM IS INHERITED FROM THE MENTOR.
 --   A mentor is scoped to one program (users.mentor_program, set by
@@ -319,10 +329,10 @@ WHERE n.nspname = 'public' AND c.relname = 'ot_requests';
 --     mentor_program = 'TRAINEE'  ->  student role 'Trainee'
 --     mentor_program = 'OJT'      ->  student role 'OJT/Intern'
 --
---   An earlier draft hard-coded all nine as OJT/Intern, which put every one of
---   them straight into the mismatch report once the mentors were correctly
---   scoped to TRAINEE. To seed an OJT cohort instead, point the mentor_email
---   column at an OJT mentor.
+--   Section 0b scopes the demo mentors to OJT, so the cohort comes out
+--   OJT/Intern. An earlier draft hard-coded the same role AND reused the real
+--   mentors, which put every demo student into the mismatch report once those
+--   mentors were correctly scoped to TRAINEE.
 --
 -- WHAT THIS DOES NOT DO
 --   It never reads, updates or deletes a row that is not flagged `is_demo`.
@@ -330,25 +340,22 @@ WHERE n.nspname = 'public' AND c.relname = 'ot_requests';
 --   by `is_demo = true` or by the exact email in the `v_people` list.
 --
 -- PREREQUISITES
---   Only one: the three MENTOR accounts must exist
---   (db/seed/SEED_MENTOR_ACCOUNTS.sql).  Without them the students are created
---   but left unassigned, and the script says so in a NOTICE.
---
---   Nothing else. Section 0 adds every column the seed writes, so this file
---   does not need DEMO_DATA_FLAGS.sql or SUPABASE_SLOT_CERTIFICATE_MIGRATION.sql
---   to have been run first. Two runs already failed on exactly that assumption.
+--   None. Section 0 adds every column the seed writes and section 0b creates
+--   its own mentors, so this file does not need DEMO_DATA_FLAGS.sql,
+--   SUPABASE_SLOT_CERTIFICATE_MIGRATION.sql or SEED_MENTOR_ACCOUNTS.sql to
+--   have been run first. Two earlier runs failed on exactly that assumption.
 --
 -- LOGINS CREATED
---   demo.andrea.villanueva@gmail.com     HytDemo2026!
+--   demo.andrea.villanueva@gmail.com     HytDemo2026!   (OJT/Intern)
 --   ... one address per person below, same password.
+--
+--   demo.mentor1@hytfoundation.org        HytDemo2026!   (MENTOR, OJT)
+--   demo.mentor2@hytfoundation.org        HytDemo2026!
+--   demo.mentor3@hytfoundation.org        HytDemo2026!
 --
 --   The student addresses are @gmail.com on purpose: RegisterWizard.jsx refuses
 --   anything that does not end in "@gmail.com", so a demo student on another
 --   domain would be a record the app itself would never have accepted.
---
---   The three MENTOR addresses stay @hytfoundation.org because those accounts
---   already exist in the database (db/seed/SEED_MENTOR_ACCOUNTS.sql) and are
---   the logins you actually sign in with. Only the student domain changed.
 --
 -- RE-RUNNABLE
 --   Every insert is guarded by NOT EXISTS, so running it twice does not
@@ -450,6 +457,91 @@ ALTER TABLE public.certificates
   ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
 
 -- ---------------------------------------------------------------------------
+-- 0b. DEMO OJT MENTORS
+--
+--     The demo cohort is OJT, so it needs OJT mentors. Reusing the real
+--     mentor1/2/3 accounts was wrong twice over:
+--
+--       * their real students are all Trainees, so mentor_program = 'TRAINEE';
+--         an OJT demo student under a TRAINEE mentor is exactly the mismatch
+--         that assign_student_to_mentor() refuses;
+--       * it pushed nine demo rows into a real supervisor's roster.
+--
+--     These three are separate accounts, flagged is_demo, scoped to OJT. The
+--     real mentors are not read, written or reassigned by this block.
+--
+--     promote_to_mentor() is NOT used: it is guarded by is_hyt_admin() and
+--     auth.uid() is NULL in the SQL Editor. This writes the same four columns
+--     that function writes (role, is_active, application_status, full_name),
+--     plus mentor_program and is_demo.
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_mentor RECORD;
+  v_id     UUID;
+BEGIN
+  FOR v_mentor IN
+    SELECT * FROM (VALUES
+      ('Demo OJT Mentor One',   'demo.mentor1@hytfoundation.org'),
+      ('Demo OJT Mentor Two',   'demo.mentor2@hytfoundation.org'),
+      ('Demo OJT Mentor Three', 'demo.mentor3@hytfoundation.org')
+    ) AS t(full_name, email)
+  LOOP
+    v_id := NULL;
+
+    SELECT id INTO v_id FROM public.users WHERE lower(email) = lower(v_mentor.email);
+    IF v_id IS NULL THEN
+      SELECT id INTO v_id FROM auth.users WHERE lower(email) = lower(v_mentor.email);
+    END IF;
+
+    IF v_id IS NULL THEN
+      v_id := gen_random_uuid();
+
+      INSERT INTO auth.users (
+        instance_id, id, aud, role, email, encrypted_password,
+        email_confirmed_at, created_at, updated_at,
+        raw_app_meta_data, raw_user_meta_data,
+        confirmation_token, recovery_token, email_change_token_new, email_change
+      ) VALUES (
+        '00000000-0000-0000-0000-000000000000',
+        v_id, 'authenticated', 'authenticated',
+        lower(v_mentor.email),
+        crypt('HytDemo2026!', gen_salt('bf')),
+        NOW(), NOW(), NOW(),
+        '{"provider":"email","providers":["email"]}'::jsonb,
+        -- The signup trigger only accepts Trainee / OJT-Intern; the promotion
+        -- below is what actually makes this account a mentor.
+        jsonb_build_object('full_name', v_mentor.full_name, 'requested_role', 'Trainee'),
+        '', '', '', ''
+      );
+
+      INSERT INTO auth.identities (
+        id, provider_id, user_id, identity_data, provider,
+        last_sign_in_at, created_at, updated_at
+      ) VALUES (
+        gen_random_uuid(), v_id::text, v_id,
+        jsonb_build_object('sub', v_id::text, 'email', lower(v_mentor.email), 'email_verified', true),
+        'email', NOW(), NOW(), NOW()
+      );
+    END IF;
+
+    INSERT INTO public.users (id, email, full_name, role, is_active, application_status, is_demo)
+    SELECT v_id, lower(v_mentor.email), v_mentor.full_name, 'Trainee', true, 'APPROVED', true
+    WHERE NOT EXISTS (SELECT 1 FROM public.users WHERE id = v_id);
+
+    UPDATE public.users
+    SET role = 'MENTOR',
+        full_name = v_mentor.full_name,
+        is_active = true,
+        application_status = 'APPROVED',
+        mentor_program = 'OJT',
+        is_demo = true,
+        updated_at = NOW()
+    WHERE id = v_id;
+  END LOOP;
+END $$;
+
+-- ---------------------------------------------------------------------------
 -- 1. The demo students
 --
 --    The first person is deliberately "nearly finished": a shorter requirement
@@ -479,31 +571,31 @@ BEGIN
     SELECT * FROM (VALUES
       (1, 'Andrea Villanueva', 'demo.andrea.villanueva@gmail.com', 'Andrea', 'Villanueva',
        'Polytechnic University of the Philippines', 'BS Information Technology', '3rd Year', 120,
-       'mentor1@hytfoundation.org'),
+       'demo.mentor1@hytfoundation.org'),
       (2, 'Mark Joseph Santos', 'demo.mark.santos@gmail.com', 'Mark Joseph', 'Santos',
        'Quezon City University', 'BS Computer Science', '4th Year', 486,
-       'mentor1@hytfoundation.org'),
+       'demo.mentor1@hytfoundation.org'),
       (3, 'Nicole Ramos', 'demo.nicole.ramos@gmail.com', 'Nicole', 'Ramos',
        'University of the East', 'BS Business Administration', '3rd Year', 486,
-       'mentor1@hytfoundation.org'),
+       'demo.mentor1@hytfoundation.org'),
       (4, 'Kevin Delos Reyes', 'demo.kevin.delosreyes@gmail.com', 'Kevin', 'Delos Reyes',
        'Technological University of the Philippines', 'BS Information Systems', '4th Year', 486,
-       'mentor2@hytfoundation.org'),
+       'demo.mentor2@hytfoundation.org'),
       (5, 'Jasmine Cruz', 'demo.jasmine.cruz@gmail.com', 'Jasmine', 'Cruz',
        'Far Eastern University', 'BS Accountancy', '3rd Year', 486,
-       'mentor2@hytfoundation.org'),
+       'demo.mentor2@hytfoundation.org'),
       (6, 'Paolo Mendoza', 'demo.paolo.mendoza@gmail.com', 'Paolo', 'Mendoza',
        'Mapua University', 'BS Computer Engineering', '4th Year', 486,
-       'mentor2@hytfoundation.org'),
+       'demo.mentor2@hytfoundation.org'),
       (7, 'Aira Bautista', 'demo.aira.bautista@gmail.com', 'Aira', 'Bautista',
        'Centro Escolar University', 'BS Office Administration', '2nd Year', 486,
-       'mentor3@hytfoundation.org'),
+       'demo.mentor3@hytfoundation.org'),
       (8, 'Rico Navarro', 'demo.rico.navarro@gmail.com', 'Rico', 'Navarro',
        'STI College', 'BS Information Technology', '3rd Year', 486,
-       'mentor3@hytfoundation.org'),
+       'demo.mentor3@hytfoundation.org'),
       (9, 'Trisha Lim', 'demo.trisha.lim@gmail.com', 'Trisha', 'Lim',
        'San Beda University', 'BS Marketing Management', '4th Year', 486,
-       'mentor3@hytfoundation.org')
+       'demo.mentor3@hytfoundation.org')
     ) AS t(ordinal, full_name, email, first_name, last_name, school, course, year_level, req_hours, mentor_email)
   LOOP
     v_id := NULL;
@@ -1650,7 +1742,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- ############################################################################
 --
 -- ----------------------------------------------------------------------------
--- AFTER RUNNING - two checks
+-- AFTER RUNNING - three checks
 -- ----------------------------------------------------------------------------
 --
 -- 1. Program mismatches. EXPECTED: 0 rows.
@@ -1663,9 +1755,34 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 --      AND UPPER(COALESCE(m.mentor_program,'OJT'))
 --          <> CASE WHEN UPPER(s.role) IN ('TRAINEE','STUDENT') THEN 'TRAINEE' ELSE 'OJT' END;
 --
--- 2. Demo cohort. EXPECTED: 9 rows, all assigned, is_demo = true.
---    SELECT full_name, email, role, mentor_id IS NOT NULL AS assigned
---    FROM public.users WHERE is_demo ORDER BY email;
+-- 2. Demo cohort. EXPECTED: 9 rows, role OJT/Intern, assigned = true.
+--    SELECT u.full_name, u.email, u.role, m.full_name AS mentor
+--    FROM public.users u
+--    LEFT JOIN public.users m ON m.id = u.mentor_id
+--    WHERE u.is_demo AND UPPER(u.role) IN ('OJT/INTERN','TRAINEE','STUDENT')
+--    ORDER BY u.email;
+--
+-- 3. Mentors and their programs. EXPECTED: 6 rows - 3 real (TRAINEE) and
+--    3 demo (OJT).
+--    SELECT full_name, email, mentor_program, is_demo
+--    FROM public.users WHERE UPPER(role) = 'MENTOR' ORDER BY is_demo, full_name;
+--
+-- ----------------------------------------------------------------------------
+-- LOGINS THIS CREATES  (password for every one:  HytDemo2026! )
+-- ----------------------------------------------------------------------------
+--   demo.mentor1@hytfoundation.org     MENTOR, OJT
+--   demo.mentor2@hytfoundation.org     MENTOR, OJT
+--   demo.mentor3@hytfoundation.org     MENTOR, OJT
+--
+--   demo.andrea.villanueva@gmail.com   OJT/Intern   (120 h, already Completed)
+--   demo.mark.santos@gmail.com         OJT/Intern
+--   demo.nicole.ramos@gmail.com        OJT/Intern
+--   demo.kevin.delosreyes@gmail.com    OJT/Intern
+--   demo.jasmine.cruz@gmail.com        OJT/Intern
+--   demo.paolo.mendoza@gmail.com       OJT/Intern
+--   demo.aira.bautista@gmail.com       OJT/Intern
+--   demo.rico.navarro@gmail.com        OJT/Intern
+--   demo.trisha.lim@gmail.com          OJT/Intern
 --
 -- ----------------------------------------------------------------------------
 -- CONDITIONAL - ONLY IF YOU ALREADY RAN THE OLD @hytfoundation.org SEED
