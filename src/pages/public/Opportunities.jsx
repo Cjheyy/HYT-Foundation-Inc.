@@ -2,13 +2,12 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { Card } from '../../components/Card';
-import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { Select } from '../../components/Select';
 import { EmptyState } from '../../components/EmptyState';
 import { Badge } from '../../components/Badge';
 import { Icon } from '../../components/icons';
-import { OPPORTUNITY_CATEGORIES, HYT_THRUSTS } from '../../utils/helpers';
+import { HYT_THRUSTS } from '../../utils/helpers';
 import { isAdminRole } from '../../utils/roleTerms';
 import { isEventActive, getEventSlotState } from '../../services/supabaseService';
 import './Opportunities.css';
@@ -23,7 +22,6 @@ export function Opportunities() {
   const isAdmin = isAdminRole(state.currentUser?.role);
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedThrust, setSelectedThrust] = useState('');
 
   const publishedOpportunities = opportunities.filter((opportunity) =>
@@ -34,11 +32,10 @@ export function Opportunities() {
     const matchesSearch = String(opp.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                          String(opp.organization || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                          String(opp.description || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = !selectedCategory || opp.category === selectedCategory;
     const thrusts = Array.isArray(opp.thrusts) ? opp.thrusts : [];
     const matchesThrust = !selectedThrust || thrusts.includes(selectedThrust);
 
-    return matchesSearch && matchesCategory && matchesThrust;
+    return matchesSearch && matchesThrust;
   });
 
   return (
@@ -47,7 +44,7 @@ export function Opportunities() {
         <div className="container">
           <h1 className="page-title">OJT Postings</h1>
           <p className="page-subtitle">
-            Explore internships, OJT programs, training, and community opportunities
+            Explore OJT placements and training opportunities with our partner organisations
           </p>
         </div>
       </section>
@@ -59,12 +56,6 @@ export function Opportunities() {
               placeholder="Search opportunities..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-            />
-            <Select
-              placeholder="All Categories"
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              options={OPPORTUNITY_CATEGORIES}
             />
             <Select
               placeholder="All Thrusts"
@@ -82,8 +73,17 @@ export function Opportunities() {
                   <Card
                     key={opp.id}
                     clickable
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`View details for ${opp.title}`}
                     onClick={() => navigate(`/opportunities/${opp.id}`)}
-                    className="opportunity-card reveal-card"
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        navigate(`/opportunities/${opp.id}`);
+                      }
+                    }}
+                    className="opportunity-card reveal-card posting-card-clickable"
                   >
                     {/* Same clip-path circle reveal as the Home rails. */}
                     <span className="reveal-wipe" aria-hidden="true" />
@@ -117,11 +117,15 @@ export function Opportunities() {
                         <span key={idx} className="thrust-tag">{thrust}</span>
                       ))}
                     </div>
-                    {/* Pinned by the shared flex-column card rule, so the row
-                        of cards shows one button baseline. */}
-                    <Button size="sm" style={{ width: '100%' }}>
-                      {isAdmin ? 'View Details' : 'View Details & Apply'}
-                    </Button>
+                    {/* No button here on purpose. The whole card is the
+                        interactive element, so a nested control would be a
+                        second, competing click target - and a full-width button
+                        inside a card reads as a bar, not an action. The affordance
+                        is the card's hover/focus state. */}
+                    <span className="posting-card-cta" aria-hidden="true">
+                      {isAdmin ? 'View details' : 'View details and apply'}
+                      <span className="posting-card-cta-arrow">&#8594;</span>
+                    </span>
                   </Card>
                 );
               })}
@@ -129,7 +133,7 @@ export function Opportunities() {
           ) : (
             <EmptyState
               icon="target"
-              title="No Opportunities Found"
+              title="No OJT Postings Found"
               message="Try adjusting your filters or search terms"
             />
           )}

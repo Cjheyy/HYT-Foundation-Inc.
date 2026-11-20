@@ -65,3 +65,58 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ----------------------------------------------------------------------------
+   The whole card is the click target.
+
+   There used to be a full-width "View Details & Apply" button inside each
+   card: a nested control inside an already-clickable surface, and at 100%
+   width it read as a bar rather than an action. It is now a quiet footer
+   affordance with no handler of its own - the card keeps the click, the
+   keyboard entry and the focus ring.
+   -------------------------------------------------------------------------- */
+.posting-card-clickable {
+  cursor: pointer;
+}
+
+.posting-card-clickable:focus-visible {
+  outline: 3px solid var(--accent-text);
+  outline-offset: 3px;
+}
+
+.posting-card-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--teal);
+  transition: gap 0.18s ease, color 0.18s ease;
+}
+
+.posting-card-cta-arrow {
+  transition: transform 0.18s ease;
+}
+
+.card-clickable:hover .posting-card-cta,
+.card-clickable:focus-visible .posting-card-cta {
+  color: var(--strong-orange);
+}
+
+.card-clickable:hover .posting-card-cta-arrow,
+.card-clickable:focus-visible .posting-card-cta-arrow {
+  transform: translateX(3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .posting-card-cta,
+  .posting-card-cta-arrow {
+    transition: none;
+  }
+  .card-clickable:hover .posting-card-cta-arrow,
+  .card-clickable:focus-visible .posting-card-cta-arrow {
+    transform: none;
+  }
+}

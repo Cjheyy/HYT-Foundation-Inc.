@@ -10,14 +10,19 @@ import { Modal } from '../../components/Modal';
 import { EmptyState } from '../../components/EmptyState';
 import { Loading } from '../../components/Loading';
 import {
+  MENTOR_PROGRAMS,
+  PROGRAM_LABELS,
   assignStudentToMentor,
   createMentorAccount,
-  getMentorOverview
+  getMentorOverview,
+  mentorProgramOf,
+  setMentorProgram,
+  studentProgramOf
 } from '../../services/mentorService';
 import { setUserActiveStatus } from '../../services/supabaseService';
 import '../mentor/MentorDashboard.css';
 
-const emptyMentorForm = { fullName: '', email: '', password: '' };
+const emptyMentorForm = { fullName: '', email: '', password: '', program: 'OJT' };
 
 /**
  * Admin → Mentors.
@@ -32,6 +37,9 @@ export function MentorMonitoring() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  // Trainee mentors and OJT mentors are different jobs. The filter keeps them
+  // separable in the list; it never merges the two rosters.
+  const [programFilter, setProgramFilter] = useState('');
   const [busyId, setBusyId] = useState('');
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -68,8 +76,26 @@ export function MentorMonitoring() {
         if (statusFilter === 'active') return mentor.isActive !== false;
         if (statusFilter === 'disabled') return mentor.isActive === false;
         return true;
-      });
-  }, [overview.mentors, search, statusFilter]);
+      })
+      .filter((mentor) => !programFilter || mentorProgramOf(mentor) === programFilter);
+  }, [overview.mentors, search, statusFilter, programFilter]);
+
+  const programCounts = useMemo(() => {
+    const counts = { TRAINEE: 0, OJT: 0 };
+    overview.mentors.forEach((mentor) => {
+      counts[mentorProgramOf(mentor)] += 1;
+    });
+    return counts;
+  }, [overview.mentors]);
+
+  // Only students from the mentor's own program can be offered for assignment.
+  // The database refuses a mismatch as well (assign_student_to_mentor), but a
+  // list that cannot be picked wrong is better than an error after the click.
+  const assignableStudents = useMemo(() => {
+    if (!assignTarget) return [];
+    const program = mentorProgramOf(assignTarget);
+    return overview.unassigned.filter((student) => studentProgramOf(student) === program);
+  }, [overview.unassigned, assignTarget]);
 
   const toggleActive = async (mentor) => {
     setBusyId(mentor.id);
@@ -80,6 +106,21 @@ export function MentorMonitoring() {
     } catch (toggleError) {
       console.error('[admin] toggle mentor failed', toggleError);
       toast.error(toggleError.message || 'Could not change the account status.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const changeProgram = async (mentor, program) => {
+    if (mentorProgramOf(mentor) === program) return;
+    setBusyId(mentor.id);
+    try {
+      await setMentorProgram(mentor.id, program);
+      toast.success(`${mentor.fullName || mentor.email} is now a ${PROGRAM_LABELS[program]} mentor.`);
+      await load();
+    } catch (programError) {
+      console.error('[admin] change mentor program failed', programError);
+      toast.error(programError.message || 'Could not change the mentor program.');
     } finally {
       setBusyId('');
     }
@@ -103,6 +144,16 @@ export function MentorMonitoring() {
     setCreating(true);
     try {
       const result = await createMentorAccount({ email, password, fullName });
+      // The account is a mentor at this point; the program is a separate write
+      // so a failure here cannot leave a half-created account behind. If the
+      // RPC is missing (migration not run yet) the mentor simply stays on the
+      // default and the toast says so.
+      try {
+        await setMentorProgram(result.userId, form.program);
+      } catch (programError) {
+        console.error('[admin] set mentor program failed', programError);
+        toast.warning('Mentor created, but the program could not be set. Run db/migrations/MENTOR_PROGRAM_SCOPING.sql, then set it from the mentor row.');
+      }
       toast.success('Mentor account created.');
       if (result.needsEmailConfirmation) {
         toast.warning('Email confirmation is switched on in Supabase. Confirm the address before the mentor can sign in.');
@@ -181,7 +232,16 @@ export function MentorMonitoring() {
             ]}
             aria-label="Filter by account status"
           />
-          <div />
+          <Select
+            placeholder={`All programs (${overview.mentors.length})`}
+            value={programFilter}
+            onChange={(event) => setProgramFilter(event.target.value)}
+            options={MENTOR_PROGRAMS.map((program) => ({
+              value: program,
+              label: `${PROGRAM_LABELS[program]} mentors (${programCounts[program]})`
+            }))}
+            aria-label="Filter by program"
+          />
         </div>
 
         {error ? (
@@ -200,6 +260,7 @@ export function MentorMonitoring() {
               <thead>
                 <tr>
                   <th scope="col">Mentor</th>
+                  <th scope="col">Program</th>
                   <th scope="col">Account</th>
                   <th scope="col">Students</th>
                   <th scope="col">Ongoing</th>
@@ -217,6 +278,19 @@ export function MentorMonitoring() {
                         {mentor.fullName || mentor.email}
                       </Link>
                       <div className="mentor-progress-label">{mentor.email}</div>
+                    </td>
+                    <td>
+                      <select
+                        className="mentor-program-select"
+                        value={mentorProgramOf(mentor)}
+                        onChange={(event) => changeProgram(mentor, event.target.value)}
+                        disabled={busyId === mentor.id}
+                        aria-label={`Program for ${mentor.fullName || mentor.email}`}
+                      >
+                        {MENTOR_PROGRAMS.map((program) => (
+                          <option key={program} value={program}>{PROGRAM_LABELS[program]}</option>
+                        ))}
+                      </select>
                     </td>
                     <td>
                       <Badge color={mentor.isActive === false ? 'red' : 'green'}>
@@ -280,6 +354,14 @@ export function MentorMonitoring() {
               help="At least 8 characters. Share it with the mentor and ask them to change it."
               required
             />
+            <Select
+              label="Program"
+              value={form.program}
+              onChange={(event) => setForm({ ...form, program: event.target.value })}
+              options={MENTOR_PROGRAMS.map((program) => ({ value: program, label: PROGRAM_LABELS[program] }))}
+              help="A Trainee mentor only takes Trainees; an OJT mentor only takes OJT/Intern students."
+              required
+            />
           </div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
             <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
@@ -292,17 +374,21 @@ export function MentorMonitoring() {
       <Modal
         isOpen={Boolean(assignTarget)}
         onClose={() => setAssignTarget(null)}
-        title={assignTarget ? `Assign students to ${assignTarget.fullName || assignTarget.email}` : 'Assign students'}
+        title={assignTarget ? `Assign ${PROGRAM_LABELS[mentorProgramOf(assignTarget)]} students to ${assignTarget.fullName || assignTarget.email}` : 'Assign students'}
       >
-        {overview.unassigned.length === 0 ? (
-          <p className="mentor-muted">Every student already has a mentor.</p>
+        {assignableStudents.length === 0 ? (
+          <p className="mentor-muted">
+            {overview.unassigned.length === 0
+              ? 'Every student already has a mentor.'
+              : `No unassigned ${PROGRAM_LABELS[mentorProgramOf(assignTarget)]} students. The ${overview.unassigned.length} student(s) still without a mentor belong to the other program, so they need a ${PROGRAM_LABELS[mentorProgramOf(assignTarget)] === 'Trainee' ? 'Trainee' : 'OJT'} mentor.`}
+          </p>
         ) : (
           <>
             <p className="mentor-muted" style={{ marginBottom: 12 }}>
-              {overview.unassigned.length} student(s) have no mentor yet.
+              {assignableStudents.length} unassigned {PROGRAM_LABELS[mentorProgramOf(assignTarget)]} student(s).
             </p>
             <div style={{ maxHeight: 320, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {overview.unassigned.map((student) => (
+              {assignableStudents.map((student) => (
                 <label key={student.id} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 14 }}>
                   <input
                     type="checkbox"

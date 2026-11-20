@@ -296,3 +296,33 @@
   .mentor-panel { padding: 16px; }
   .mentor-facts { grid-template-columns: 1fr; }
 }
+
+/* Program selector in the admin mentor table.
+   A native select on purpose: one control per row, no extra modal, and it
+   reads as a value you can change rather than a button you must find. */
+.mentor-program-select {
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--dark-text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mentor-program-select:hover:not(:disabled) {
+  border-color: var(--teal);
+}
+
+.mentor-program-select:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.mentor-program-select:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}

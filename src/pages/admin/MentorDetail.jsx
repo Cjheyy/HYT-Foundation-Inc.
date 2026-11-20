@@ -5,9 +5,11 @@ import { Badge } from '../../components/Badge';
 import { EmptyState } from '../../components/EmptyState';
 import { Loading } from '../../components/Loading';
 import {
+  PROGRAM_LABELS,
   getMentorHistory,
   getMentorStudent,
   listMentorStudents,
+  mentorProgramOf,
   studentProgress,
   studentStage
 } from '../../services/mentorService';
@@ -98,6 +100,14 @@ export function MentorDetail() {
           <h1 className="page-title">{mentor.fullName || mentor.email}</h1>
           <p className="page-subtitle">
             {mentor.email} · joined {formatDate(mentor.createdAt)}
+          </p>
+          <p style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Badge color={mentorProgramOf(mentor) === 'TRAINEE' ? 'orange' : 'blue'}>
+              {PROGRAM_LABELS[mentorProgramOf(mentor)]} mentor
+            </Badge>
+            <span className="mentor-muted">
+              Only {PROGRAM_LABELS[mentorProgramOf(mentor)]} students can be assigned to this mentor.
+            </span>
           </p>
         </div>
         <Link to="/admin/mentors" className="mentor-panel-link">Back to mentors</Link>

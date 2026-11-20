@@ -1068,6 +1068,16 @@
   align-items: flex-start;
 }
 
+/* The head used to hold a single status badge. It now holds the track badge
+   and the status badge, so they need to stack instead of sitting inline. */
+.posting-card-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .posting-card-title {
   font-size: 18px;
   font-weight: 600;

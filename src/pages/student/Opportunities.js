@@ -3,12 +3,10 @@ import { useApp } from '../../context/AppContext';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
-import { Select } from '../../components/Select';
 import { Badge } from '../../components/Badge';
 import { Modal } from '../../components/Modal';
 import { EmptyState } from '../../components/EmptyState';
 import { Icon } from '../../components/icons';
-import { OPPORTUNITY_CATEGORIES } from '../../utils/helpers';
 import { formatDate } from '../../utils/helpers';
 import { formatListingSchedule, getListingPosition, getListingSummary } from '../../utils/experience';
 import {
@@ -36,7 +34,6 @@ export function StudentOpportunities() {
   const { opportunities, currentUser, applications } = state;
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
   const [activePosting, setActivePosting] = useState(null);
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState('');
@@ -76,8 +73,7 @@ export function StudentOpportunities() {
   const filteredOpportunities = publishedOpportunities.filter(opp => {
     const matchesSearch = String(opp.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                          String(opp.organization || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = !selectedCategory || opp.category === selectedCategory;
-    return matchesSearch && matchesCategory;
+    return matchesSearch;
   });
 
   const openPosting = (opp) => {
@@ -142,12 +138,6 @@ export function StudentOpportunities() {
           placeholder="Search opportunities..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-        />
-        <Select
-          placeholder="All Categories"
-          value={selectedCategory}
-          onChange={(e) => setSelectedCategory(e.target.value)}
-          options={OPPORTUNITY_CATEGORIES}
         />
       </div>
 

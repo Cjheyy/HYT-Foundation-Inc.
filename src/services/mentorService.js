@@ -33,6 +33,48 @@ const mapRows = (rows) => (rows || []).map((row) => toCamelCase(row));
 const studentName = (row) =>
   row?.fullName || row?.full_name || row?.email || 'Unnamed student';
 
+/* -------------------------------------------------------------------------
+ * Program scoping
+ *
+ * HYT runs exactly two student programs - Trainee and OJT/Intern - and a
+ * mentor belongs to one of them. The program is DERIVED from `users.role`
+ * rather than stored on the student, so the two can never disagree:
+ *
+ *   role Trainee / STUDENT -> 'TRAINEE'
+ *   role OJT/Intern        -> 'OJT'
+ *
+ * The mentor side is stored (`users.mentor_program`, added by
+ * db/migrations/MENTOR_PROGRAM_SCOPING.sql). It is read defensively: on a
+ * database that has not run that migration yet the column is simply absent and
+ * every mentor falls back to 'OJT', which is exactly the old behaviour rather
+ * than a crash.
+ * ---------------------------------------------------------------------- */
+export const MENTOR_PROGRAMS = ['TRAINEE', 'OJT'];
+
+export const PROGRAM_LABELS = {
+  TRAINEE: 'Trainee',
+  OJT: 'OJT / Intern'
+};
+
+const roleKey = (value) => String(value ?? '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+
+export const studentProgramOf = (student) =>
+  ['TRAINEE', 'STUDENT'].includes(roleKey(student?.role)) ? 'TRAINEE' : 'OJT';
+
+export const mentorProgramOf = (mentor) =>
+  roleKey(mentor?.mentorProgram ?? mentor?.mentor_program) === 'TRAINEE' ? 'TRAINEE' : 'OJT';
+
+/** Change which program a mentor supervises. Admin-only RPC. */
+export const setMentorProgram = async (mentorId, program) => {
+  const client = requireClient();
+  const { data, error } = await client.rpc('set_mentor_program', {
+    p_mentor_id: mentorId,
+    p_program: program
+  });
+  if (error) throw error;
+  return data;
+};
+
 /** Every mentor account, newest last. Admin-only by RLS. */
 export const listMentors = async () => {
   const client = requireClient();
