@@ -7,6 +7,7 @@ import { Input } from '../../components/Input';
 import { Select } from '../../components/Select';
 import { EmptyState } from '../../components/EmptyState';
 import { Badge } from '../../components/Badge';
+import { Modal } from '../../components/Modal';
 import { Icon } from '../../components/icons';
 import { EVENT_CATEGORIES, formatDate } from '../../utils/helpers';
 import { getEventSlotState, isEventActive, normalizeRole } from '../../services/supabaseService';
@@ -36,6 +37,8 @@ export function Events() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
+  // The full story of the event the visitor opened. `null` means closed.
+  const [detail, setDetail] = useState(null);
 
   const publishedEvents = useMemo(
     () => (events || []).filter(
@@ -97,17 +100,39 @@ export function Events() {
             <div className="programs-grid">
               {filteredEvents.map((event) => {
                 const slots = getEventSlotState(event);
+                // An informational event (a story about work already done) has
+                // no slots and no date. Rendering "0 slots remaining" or an
+                // empty date row would invent facts the row does not hold, so
+                // both are omitted rather than filled with a placeholder.
+                const hasSlots = Number(slots.total) > 0;
+                const hasWindow = Boolean(event.startsAt || event.endsAt || event.schedule);
                 return (
-                  <Card key={event.id} className="program-card reveal-card">
+                  <Card
+                    key={event.id}
+                    className="program-card reveal-card program-card--clickable"
+                    clickable
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`View details for ${event.title}`}
+                    onClick={() => setDetail(event)}
+                    onKeyDown={(keyEvent) => {
+                      if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
+                        keyEvent.preventDefault();
+                        setDetail(event);
+                      }
+                    }}
+                  >
                     <span className="reveal-wipe" aria-hidden="true" />
                     <div className="program-header">
                       {/* Same reasoning as the Programmes page: the slots pill
                           is green (red when full), so the category pill must
                           never also be green or the two read as one lozenge. */}
                       {event.category ? <Badge color="blue">{event.category}</Badge> : null}
-                      <Badge color={slots.isFull ? 'red' : 'green'}>
-                        {slots.isFull ? 'Full' : `${slots.available} slots remaining`}
-                      </Badge>
+                      {hasSlots ? (
+                        <Badge color={slots.isFull ? 'red' : 'green'}>
+                          {slots.isFull ? 'Full' : `${slots.available} slots remaining`}
+                        </Badge>
+                      ) : null}
                     </div>
                     <h3 className="program-title">{event.title}</h3>
                     <p className="program-description">
@@ -115,10 +140,12 @@ export function Events() {
                       {event.description?.length > 150 ? '...' : ''}
                     </p>
                     <div className="program-meta">
-                      <div className="meta-item">
-                        <span className="meta-icon"><Icon name="calendar" size={15} /></span>
-                        <span>{formatEventWindow(event)}</span>
-                      </div>
+                      {hasWindow ? (
+                        <div className="meta-item">
+                          <span className="meta-icon"><Icon name="calendar" size={15} /></span>
+                          <span>{formatEventWindow(event)}</span>
+                        </div>
+                      ) : null}
                       {event.location ? (
                         <div className="meta-item">
                           <span className="meta-icon"><Icon name="pin" size={15} /></span>
@@ -132,16 +159,22 @@ export function Events() {
                         </div>
                       ) : null}
                     </div>
-                    {/* No inline marginTop: the card is a flex column and the
-                        shared rule pins this last child to the foot, so every
-                        card in the row shares one button baseline. */}
-                    <Button
-                      size="sm"
-                      style={{ width: '100%' }}
-                      onClick={() => navigate(action.path)}
-                    >
-                      {action.label}
-                    </Button>
+                    {/* The card itself opens the story, so the only control
+                        left is the portal hand-off. stopPropagation keeps a
+                        click on it from also opening the modal. The wrapper
+                        pins the button to the card foot without stretching it:
+                        a full-width bar reads as a banner, not a button. */}
+                    <div className="program-cta">
+                      <Button
+                        size="sm"
+                        onClick={(clickEvent) => {
+                          clickEvent.stopPropagation();
+                          navigate(action.path);
+                        }}
+                      >
+                        {action.label}
+                      </Button>
+                    </div>
                   </Card>
                 );
               })}
@@ -155,6 +188,35 @@ export function Events() {
           )}
         </div>
       </section>
+
+      {/* Full story. The card only has room for 150 characters; the whole
+          description lives here, with paragraphs preserved. */}
+      <Modal
+        isOpen={Boolean(detail)}
+        onClose={() => setDetail(null)}
+        title={detail?.title || 'Event'}
+      >
+        {detail ? (
+          <div className="event-story">
+            <div className="event-story-meta">
+              {detail.category ? <Badge color="blue">{detail.category}</Badge> : null}
+              {detail.location ? (
+                <span className="event-story-line">
+                  <Icon name="pin" size={15} />
+                  <span>{detail.location}</span>
+                </span>
+              ) : null}
+              {detail.startsAt || detail.endsAt || detail.schedule ? (
+                <span className="event-story-line">
+                  <Icon name="calendar" size={15} />
+                  <span>{formatEventWindow(detail)}</span>
+                </span>
+              ) : null}
+            </div>
+            <p className="event-story-body">{detail.description}</p>
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }

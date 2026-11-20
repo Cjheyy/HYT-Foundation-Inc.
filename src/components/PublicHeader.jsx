@@ -76,6 +76,8 @@ export function PublicHeader() {
     const role = normalizeRole(currentUser.role);
     if (role === 'ADMIN') {
       navigate('/admin/dashboard');
+    } else if (role === 'MENTOR') {
+      navigate('/mentor/dashboard');
     } else if (role === 'OJT/INTERN') {
       navigate('/student/dashboard');
     } else if (role === 'TRAINEE') {

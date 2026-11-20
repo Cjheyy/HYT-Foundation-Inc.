@@ -13,6 +13,7 @@ import './Auth.css';
 
 const DASHBOARD_BY_ROLE = {
   ADMIN: '/admin/dashboard',
+  MENTOR: '/mentor/dashboard',
   'OJT/INTERN': '/student/dashboard',
   TRAINEE: '/trainee/dashboard'
 };

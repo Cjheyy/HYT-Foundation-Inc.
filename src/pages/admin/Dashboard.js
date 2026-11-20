@@ -10,6 +10,7 @@ import {
   DASHBOARD_DATA_CHANGED_EVENT,
   DASHBOARD_SNAPSHOT_READY_EVENT
 } from '../../components/AdminDashboardMetrics';
+import { MentorSnapshot } from '../../components/MentorSnapshot';
 import {
   getUsers,
   getPendingUserApplications,
@@ -191,6 +192,11 @@ export function AdminDashboard() {
       </div>
 
       <AdminDashboardMetrics />
+
+      {/* Mentors and assignments: who supervises whom, and where the pending
+          approvals are sitting. Admin monitors here; the decisions happen in
+          the mentor portal. */}
+      <MentorSnapshot />
 
       {loadError && (
         <div className="metrics-error" role="alert" style={{ marginBottom: '16px' }}>{loadError}</div>

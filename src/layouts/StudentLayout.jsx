@@ -13,7 +13,14 @@ import hytLogo from '../assets/HYT.png';
 import './PortalLayout.css';
 import '../components/Logo.css';
 
-export function StudentLayout({ children }) {
+/**
+ * Shared portal shell.
+ *
+ * The Mentor portal is the same shell with a different sidebar model, so the
+ * nav list and the base path are props instead of constants.  Defaults keep
+ * every existing student/trainee call site byte-identical.
+ */
+export function StudentLayout({ children, nav = STUDENT_NAV, basePath = '/student' }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -23,13 +30,13 @@ export function StudentLayout({ children }) {
   const navigate = useNavigate();
 
   const terms = getRoleTerms(currentUser?.role);
-  const navGroups = useMemo(() => groupNavItems(STUDENT_NAV), []);
+  const navGroups = useMemo(() => groupNavItems(nav), [nav]);
 
   // Longest matching nav target wins, so "/student" (Dashboard) no longer stays
   // highlighted while the user is on "/student/attendance".
   const activePath = useMemo(
-    () => resolveActiveNavPath(STUDENT_NAV, location.pathname),
-    [location.pathname]
+    () => resolveActiveNavPath(nav, location.pathname),
+    [nav, location.pathname]
   );
 
   const { readIds } = useAnnouncementReads(currentUser?.id);
@@ -153,10 +160,10 @@ export function StudentLayout({ children }) {
             <Link to="/" className="portal-header-btn" title="Visit the public home page">
               <Icon name="home" size={15} /><span>Home</span>
             </Link>
-            <Link to="/student/dashboard" className="portal-header-btn primary" title="Back to dashboard">
+            <Link to={`${basePath}/dashboard`} className="portal-header-btn primary" title="Back to dashboard">
               <Icon name="dashboard" size={15} /><span>Dashboard</span>
             </Link>
-            <AttentionCenter basePath="/student" />
+            <AttentionCenter basePath={basePath} />
             <ThemeToggle />
           </div>
         </header>

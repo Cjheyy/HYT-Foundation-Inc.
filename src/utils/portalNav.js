@@ -52,8 +52,27 @@ export const TRAINEE_NAV = [
   { path: '/trainee/announcements', label: 'Announcements', icon: 'bell', group: 'Results', badge: 'announcements' }
 ];
 
-/** Trailing slashes must not change which entry is active. */
-const normalizePathname = (pathname) => {
+/**
+ * Mentor portal.
+ *
+ * A mentor supervises assigned students: they review applications, attendance,
+ * absence reports and daily reports, and watch hours and progress.  They have
+ * no apply / clock-in / file-report entries of their own, so this list is
+ * deliberately shorter than the student one.
+ */
+export const MENTOR_NAV = [
+  { path: '/mentor/dashboard', match: ['/mentor', '/mentor/dashboard'], label: 'Dashboard', icon: 'dashboard', group: 'Main' },
+  { path: '/mentor/students', label: 'My Students', icon: 'briefcase', group: 'Supervision' },
+  { path: '/mentor/ojt-posts', label: 'OJT Posts', icon: 'target', group: 'Supervision' },
+  { path: '/mentor/attendance', label: 'Attendance Verification', icon: 'check', group: 'Approvals' },
+  { path: '/mentor/absences', label: 'Absence Reports', icon: 'inbox', group: 'Approvals' },
+  { path: '/mentor/ot-approvals', label: 'OT Approvals', icon: 'clock', group: 'Approvals' },
+  { path: '/mentor/daily-reports', label: 'Daily Reports', icon: 'file', group: 'Approvals' },
+  { path: '/mentor/certificates', label: 'Certificates', icon: 'award', group: 'Records' },
+  { path: '/mentor/dtr', label: 'Printable DTR', icon: 'clock', group: 'Records' }
+];
+
+/** Trailing slashes must not change which entry is active. */const normalizePathname = (pathname) => {
   const value = String(pathname || '/').split(/[?#]/)[0];
   const trimmed = value.replace(/\/+$/, '');
   return trimmed || '/';

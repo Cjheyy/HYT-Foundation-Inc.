@@ -317,7 +317,11 @@ export async function login(email, password, selectedAccountType = null) {
       throw error;
     }
 
-    if (isAdminAccount(user)) {
+    // Administrators and mentors do not pick an account type: their role is
+    // decided by the account itself, not by the sign-in form.  A mentor is
+    // created by an admin, never self-registered, so there is no account-type
+    // choice to match and the check below would reject every mentor login.
+    if (isAdminAccount(user) || normalizeRole(user.role) === 'MENTOR') {
       await client
         .from('users')
         .update({ last_login: new Date().toISOString() })

@@ -96,3 +96,65 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Events: the whole card opens the story
+ *
+ * There is no separate "Read more" control. The card is the control, so it
+ * needs the affordances a link would have: pointer cursor, a lift on hover, and
+ * a visible focus ring for keyboard users. The single CTA inside stops click
+ * propagation, so it still navigates instead of opening the modal.
+ * ------------------------------------------------------------------------- */
+.program-card--clickable {
+  cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.program-card--clickable:hover {
+  transform: translateY(-2px);
+}
+
+.program-card--clickable:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+
+/* Pins the single CTA to the card foot. `display: flex` stops the card's
+   column stretch from widening the button to the full card width. */
+.program-cta {
+  display: flex;
+  margin-top: auto;
+}
+
+/* Modal body ----------------------------------------------------------------- */
+.event-story {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.event-story-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+
+.event-story-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted-text);
+}
+
+/* Descriptions are stored with blank lines between paragraphs. `pre-line`
+   keeps those breaks without allowing a pasted line to overflow the modal. */
+.event-story-body {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  font-size: 15px;
+  color: var(--dark-text);
+}

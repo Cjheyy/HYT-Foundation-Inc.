@@ -8,6 +8,19 @@ import hytLogo from '../assets/HYT.png';
 import './PortalLayout.css';
 import '../components/Logo.css';
 
+/**
+ * Screens whose decisions now belong to the mentor.  Listed here rather than in
+ * each page so one edit covers all of them, and so the notice can never appear
+ * on a screen that is still admin-owned (OT approvals, certificates).
+ */
+const MENTOR_HANDLED_ROUTES = [
+  '/admin/application-review',
+  '/admin/attendance-verification',
+  '/admin/absence-review',
+  '/admin/daily-reports',
+  '/admin/report-approvals'
+];
+
 export function AdminLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -43,6 +56,7 @@ export function AdminLayout({ children }) {
     { path: '/admin', label: 'Dashboard', icon: 'dashboard' },
     { path: '/admin/application-review', label: 'Application Review', icon: 'inbox' },
     { path: '/admin/students', label: 'Students', icon: 'users' },
+    { path: '/admin/mentors', label: 'Mentors', icon: 'users' },
     { path: '/admin/programs', label: 'Programs', icon: 'book' },
     { path: '/admin/events', label: 'Events', icon: 'calendar' },
     { path: '/admin/opportunities', label: 'OJT Postings', icon: 'target' },
@@ -146,6 +160,39 @@ export function AdminLayout({ children }) {
         </header>
 
         <main className="content-area">
+          {/* Student-level approvals belong to the assigned mentor. The
+              controls below stay reachable on purpose: a student with no
+              mentor has nobody else to review them, so removing the buttons
+              outright would strand that record. The notice makes the owner
+              explicit instead of silently duplicating the workflow. */}
+          {MENTOR_HANDLED_ROUTES.includes(location.pathname) ? (
+            <div
+              role="note"
+              style={{
+                display: 'flex',
+                gap: 10,
+                alignItems: 'flex-start',
+                marginBottom: 18,
+                padding: '12px 16px',
+                borderRadius: 12,
+                background: 'var(--warning-surface, rgba(232, 118, 59, 0.1))',
+                border: '1px solid var(--warning-border, rgba(232, 118, 59, 0.35))',
+                color: 'var(--warning-text, #8A4B12)',
+                fontSize: 13,
+                lineHeight: 1.5
+              }}
+            >
+              <Icon name="alert" size={16} />
+              <span>
+                These reviews are handled by each student&apos;s assigned mentor.
+                Use this screen to monitor; only approve here when a student has
+                no mentor yet.{' '}
+                <Link to="/admin/mentors" style={{ color: 'inherit', fontWeight: 600 }}>
+                  Manage mentors
+                </Link>
+              </span>
+            </div>
+          ) : null}
           {children}
         </main>
       </div>

@@ -44,6 +44,19 @@ import { StudentRequirements } from './pages/student/Requirements';
 // Trainee pages
 import { TraineeDashboard } from './pages/trainee/Dashboard';
 import { TraineeLayout } from './layouts/TraineeLayout';
+import { MentorLayout } from './layouts/MentorLayout';
+import { MentorDashboard } from './pages/mentor/MentorDashboard';
+import { MentorStudents } from './pages/mentor/MentorStudents';
+import { MentorStudentDetail } from './pages/mentor/MentorStudentDetail';
+import { MentorAttendanceVerification } from './pages/mentor/MentorAttendanceVerification';
+import { MentorAbsenceReports } from './pages/mentor/MentorAbsenceReports';
+import { MentorOtApprovals } from './pages/mentor/MentorOtApprovals';
+import { MentorDailyReports } from './pages/mentor/MentorDailyReports';
+import { MentorCertificates } from './pages/mentor/MentorCertificates';
+import { MentorOjtPosts } from './pages/mentor/MentorOjtPosts';
+import { MentorPrintableDtr } from './pages/mentor/MentorPrintableDtr';
+import { MentorMonitoring } from './pages/admin/MentorMonitoring';
+import { MentorDetail } from './pages/admin/MentorDetail';
 
 // Admin pages
 import { AdminDashboard } from './pages/admin/Dashboard';
@@ -80,6 +93,7 @@ function SmartFallback() {
   const role = normalizeRole(state.currentUser?.role);
   if (!authenticated) return <Navigate to="/" replace />;
   if (role === 'ADMIN') return <Navigate to="/admin/dashboard" replace />;
+  if (role === 'MENTOR') return <Navigate to="/mentor/dashboard" replace />;
   if (role === 'OJT/INTERN') return <Navigate to="/student/dashboard" replace />;
   if (role === 'TRAINEE') return <Navigate to="/trainee/dashboard" replace />;
   return <Navigate to="/" replace />;
@@ -239,7 +253,71 @@ function App() {
             </ProtectedRoute>
           } />
 
+          {/* Mentor Routes: supervision only. No apply, clock-in or filing
+              routes exist here: a mentor reviews their assigned students. */}
+          <Route path="/mentor" element={<Navigate to="/mentor/dashboard" replace />} />
+          <Route path="/mentor/dashboard" element={
+            <ProtectedRoute requiredRole="MENTOR">
+              <MentorLayout><MentorDashboard /></MentorLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/mentor/students" element={
+            <ProtectedRoute requiredRole="MENTOR">
+              <MentorLayout><MentorStudents /></MentorLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/mentor/students/:studentId" element={
+            <ProtectedRoute requiredRole="MENTOR">
+              <MentorLayout><MentorStudentDetail /></MentorLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/mentor/ojt-posts" element={
+            <ProtectedRoute requiredRole="MENTOR">
+              <MentorLayout><MentorOjtPosts /></MentorLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/mentor/attendance" element={
+            <ProtectedRoute requiredRole="MENTOR">
+              <MentorLayout><MentorAttendanceVerification /></MentorLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/mentor/absences" element={
+            <ProtectedRoute requiredRole="MENTOR">
+              <MentorLayout><MentorAbsenceReports /></MentorLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/mentor/ot-approvals" element={
+            <ProtectedRoute requiredRole="MENTOR">
+              <MentorLayout><MentorOtApprovals /></MentorLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/mentor/daily-reports" element={
+            <ProtectedRoute requiredRole="MENTOR">
+              <MentorLayout><MentorDailyReports /></MentorLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/mentor/certificates" element={
+            <ProtectedRoute requiredRole="MENTOR">
+              <MentorLayout><MentorCertificates /></MentorLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/mentor/dtr" element={
+            <ProtectedRoute requiredRole="MENTOR">
+              <MentorLayout><MentorPrintableDtr /></MentorLayout>
+            </ProtectedRoute>
+          } />
+
           {/* Admin Routes */}
+          <Route path="/admin/mentors" element={
+            <ProtectedRoute requiredRole="ADMIN">
+              <AdminLayout><MentorMonitoring /></AdminLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/admin/mentors/:mentorId" element={
+            <ProtectedRoute requiredRole="ADMIN">
+              <AdminLayout><MentorDetail /></AdminLayout>
+            </ProtectedRoute>
+          } />
           <Route path="/admin/dashboard" element={
             <ProtectedRoute requiredRole="ADMIN">
               <AdminLayout><AdminDashboard /></AdminLayout>

@@ -64,8 +64,40 @@ export const TRAINEE_TERMS = {
 // which already treats both as the non-OJT audience.
 const TRAINEE_KEYS = ['TRAINEE', 'STUDENT'];
 
+/**
+ * Mentors supervise students; they never apply, clock in or file a report
+ * themselves.  Without an entry here a Mentor fell through to OJT_TERMS and
+ * their own sidebar read "OJT Portal".
+ */
+export const MENTOR_TERMS = {
+  key: 'MENTOR',
+  isTrainee: false,
+  roleLabel: 'Mentor',
+  portalName: 'Mentor Portal',
+  programLabel: 'Programs',
+  eventsLabel: 'Events',
+  postingLabel: 'Postings',
+  experienceLabel: 'OJT / Internship',
+  hoursTitle: 'Supervised Hours',
+  progressLabel: 'Student Progress',
+  progressNoun: 'student progress',
+  attendanceSubtitle: 'Review the attendance requests of your assigned students',
+  attendanceLockedCopy: 'Only students assigned to you appear here.',
+  approvalRequiredTitle: 'Mentor review required',
+  dailyReportsLockedCopy: 'Only students assigned to you appear here.',
+  journeyEmptyMessage: 'No students are assigned to you yet',
+  completionTitle: 'Supervision',
+  completionNotice: 'Your assigned students and their progress appear here.'
+};
+
 export function getRoleTerms(role) {
-  return TRAINEE_KEYS.includes(normalizeRoleKey(role)) ? TRAINEE_TERMS : OJT_TERMS;
+  const key = normalizeRoleKey(role);
+  if (key === 'MENTOR') return MENTOR_TERMS;
+  return TRAINEE_KEYS.includes(key) ? TRAINEE_TERMS : OJT_TERMS;
+}
+
+export function isMentorRole(role) {
+  return normalizeRoleKey(role) === 'MENTOR';
 }
 
 export function isTraineeRole(role) {

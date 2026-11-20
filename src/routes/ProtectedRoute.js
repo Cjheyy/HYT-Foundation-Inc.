@@ -7,6 +7,7 @@ import { toast } from 'react-toastify';
 const CENTERED = { display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' };
 const DASHBOARD_BY_ROLE = {
   ADMIN: '/admin/dashboard',
+  MENTOR: '/mentor/dashboard',
   'OJT/INTERN': '/student/dashboard',
   TRAINEE: '/trainee/dashboard'
 };
