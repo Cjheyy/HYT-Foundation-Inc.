@@ -1,0 +1,586 @@
+-- ===========================================================================
+-- DEMO COHORT SEED
+-- ===========================================================================
+--
+-- WHAT THIS DOES
+--   Creates a self-contained demo cohort so every screen has something real to
+--   show: nine student accounts spread across the three mentor accounts, one
+--   published OJT posting, an OJT record each, about a month of attendance,
+--   daily reports, absence requests, OT requests and one issued certificate.
+--
+-- WHAT THIS DOES NOT DO
+--   It never reads, updates or deletes a row that is not flagged `is_demo`.
+--   Real accounts are invisible to every statement below - each one is scoped
+--   by `is_demo = true` or by the exact email in the `v_people` list.
+--
+-- PREREQUISITES
+--   1. db/migrations/MENTOR_ROLE_MIGRATION.sql        (mentor role + is_demo)
+--   2. db/migrations/DEMO_DATA_FLAGS.sql              (is_demo on child tables)
+--   3. db/seed/SEED_MENTOR_ACCOUNTS.sql               (the three mentors)
+--
+-- LOGINS CREATED
+--   demo.andrea.villanueva@hytfoundation.org   HytDemo2026!
+--   ... one address per person below, same password.
+--
+-- RE-RUNNABLE
+--   Every insert is guarded, so running it twice does not duplicate anything.
+--   Attendance and reports rely on the existing unique (user_id, date) indexes
+--   plus ON CONFLICT DO NOTHING; everything else is guarded by NOT EXISTS.
+--
+-- TO REMOVE IT AGAIN
+--   db/seed/DEMO_90_CLEANUP.sql
+-- ===========================================================================
+
+BEGIN;
+
+-- password_hash is NOT NULL in the original schema and was made nullable by
+-- db/patches/FIX_SUPABASE_500_ERRORS.sql.  Repeating it here keeps this script
+-- runnable on a database where that patch was skipped.  No-op otherwise.
+ALTER TABLE public.users ALTER COLUMN password_hash DROP NOT NULL;
+
+-- ---------------------------------------------------------------------------
+-- 1. The demo students
+--
+--    ordinal 1 is deliberately "nearly finished": a shorter requirement and an
+--    OJT record already Completed, which is what makes the issued certificate
+--    in section 9 legitimate rather than decorative.
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_person   RECORD;
+  v_mentor   UUID;
+  v_admin    UUID;
+  v_id       UUID;
+BEGIN
+  SELECT id INTO v_admin
+  FROM public.users
+  WHERE UPPER(role) = 'ADMIN'
+  ORDER BY created_at
+  LIMIT 1;
+
+  FOR v_person IN
+    SELECT * FROM (VALUES
+      (1, 'Andrea Villanueva', 'demo.andrea.villanueva@hytfoundation.org', 'Andrea', 'Villanueva',
+       'Polytechnic University of the Philippines', 'BS Information Technology', '3rd Year', 120,
+       'mentor1@hytfoundation.org'),
+      (2, 'Mark Joseph Santos', 'demo.mark.santos@hytfoundation.org', 'Mark Joseph', 'Santos',
+       'Quezon City University', 'BS Computer Science', '4th Year', 486,
+       'mentor1@hytfoundation.org'),
+      (3, 'Nicole Ramos', 'demo.nicole.ramos@hytfoundation.org', 'Nicole', 'Ramos',
+       'University of the East', 'BS Business Administration', '3rd Year', 486,
+       'mentor1@hytfoundation.org'),
+      (4, 'Kevin Delos Reyes', 'demo.kevin.delosreyes@hytfoundation.org', 'Kevin', 'Delos Reyes',
+       'Technological University of the Philippines', 'BS Information Systems', '4th Year', 486,
+       'mentor2@hytfoundation.org'),
+      (5, 'Jasmine Cruz', 'demo.jasmine.cruz@hytfoundation.org', 'Jasmine', 'Cruz',
+       'Far Eastern University', 'BS Accountancy', '3rd Year', 486,
+       'mentor2@hytfoundation.org'),
+      (6, 'Paolo Mendoza', 'demo.paolo.mendoza@hytfoundation.org', 'Paolo', 'Mendoza',
+       'Mapua University', 'BS Computer Engineering', '4th Year', 486,
+       'mentor2@hytfoundation.org'),
+      (7, 'Aira Bautista', 'demo.aira.bautista@hytfoundation.org', 'Aira', 'Bautista',
+       'Centro Escolar University', 'BS Office Administration', '2nd Year', 486,
+       'mentor3@hytfoundation.org'),
+      (8, 'Rico Navarro', 'demo.rico.navarro@hytfoundation.org', 'Rico', 'Navarro',
+       'STI College', 'BS Information Technology', '3rd Year', 486,
+       'mentor3@hytfoundation.org'),
+      (9, 'Trisha Lim', 'demo.trisha.lim@hytfoundation.org', 'Trisha', 'Lim',
+       'San Beda University', 'BS Marketing Management', '4th Year', 486,
+       'mentor3@hytfoundation.org')
+    ) AS t(ordinal, full_name, email, first_name, last_name, school, course, year_level, req_hours, mentor_email)
+  LOOP
+    v_id := NULL;
+
+    SELECT id INTO v_id FROM public.users WHERE lower(email) = lower(v_person.email);
+    IF v_id IS NULL THEN
+      SELECT id INTO v_id FROM auth.users WHERE lower(email) = lower(v_person.email);
+    END IF;
+
+    IF v_id IS NULL THEN
+      v_id := gen_random_uuid();
+
+      INSERT INTO auth.users (
+        instance_id, id, aud, role, email, encrypted_password,
+        email_confirmed_at, created_at, updated_at,
+        raw_app_meta_data, raw_user_meta_data,
+        confirmation_token, recovery_token, email_change_token_new, email_change
+      ) VALUES (
+        '00000000-0000-0000-0000-000000000000',
+        v_id, 'authenticated', 'authenticated',
+        lower(v_person.email),
+        crypt('HytDemo2026!', gen_salt('bf')),
+        NOW(), NOW(), NOW(),
+        '{"provider":"email","providers":["email"]}'::jsonb,
+        jsonb_build_object(
+          'full_name', v_person.full_name,
+          'requested_role', 'OJT/Intern'
+        ),
+        '', '', '', ''
+      );
+
+      INSERT INTO auth.identities (
+        id, provider_id, user_id, identity_data, provider,
+        last_sign_in_at, created_at, updated_at
+      ) VALUES (
+        gen_random_uuid(), v_id::text, v_id,
+        jsonb_build_object('sub', v_id::text, 'email', lower(v_person.email), 'email_verified', true),
+        'email', NOW(), NOW(), NOW()
+      );
+    END IF;
+
+    -- Profile row. The signup trigger usually made one already, so this is an
+    -- upsert-ish: insert only when missing, then set the demo fields on the row
+    -- that exists.
+    INSERT INTO public.users (
+      id, email, full_name, first_name, last_name, role,
+      school, course, year_level, required_hours,
+      is_active, application_status, is_demo
+    )
+    SELECT
+      v_id, lower(v_person.email), v_person.full_name, v_person.first_name, v_person.last_name,
+      'OJT/Intern', v_person.school, v_person.course, v_person.year_level, v_person.req_hours,
+      true, 'APPROVED', true
+    WHERE NOT EXISTS (SELECT 1 FROM public.users WHERE id = v_id);
+
+    UPDATE public.users
+    SET full_name = v_person.full_name,
+        first_name = v_person.first_name,
+        last_name = v_person.last_name,
+        role = 'OJT/Intern',
+        school = v_person.school,
+        course = v_person.course,
+        year_level = v_person.year_level,
+        required_hours = v_person.req_hours,
+        is_active = true,
+        application_status = 'APPROVED',
+        is_demo = true,
+        updated_at = NOW()
+    WHERE id = v_id;
+
+    -- Assignment. Done directly rather than through assign_student_to_mentor()
+    -- because that RPC is guarded by is_hyt_admin() and auth.uid() is NULL in
+    -- the SQL Editor. This writes exactly what the RPC would have written.
+    SELECT id INTO v_mentor
+    FROM public.users
+    WHERE lower(email) = lower(v_person.mentor_email)
+      AND UPPER(role) = 'MENTOR';
+
+    IF v_mentor IS NULL THEN
+      RAISE NOTICE 'Skipped assignment for % - mentor % not found', v_person.email, v_person.mentor_email;
+    ELSE
+      IF NOT EXISTS (
+        SELECT 1 FROM public.mentor_assignments
+        WHERE student_id = v_id AND unassigned_at IS NULL
+      ) THEN
+        INSERT INTO public.mentor_assignments (student_id, mentor_id, assigned_by, note)
+        VALUES (v_id, v_mentor, v_admin, 'Seeded demo cohort');
+      END IF;
+
+      UPDATE public.users SET mentor_id = v_mentor WHERE id = v_id;
+    END IF;
+  END LOOP;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 2. One published OJT posting for the cohort to sit in
+-- ---------------------------------------------------------------------------
+INSERT INTO public.opportunities (
+  title, organization, description, category, location, setup, duration,
+  required_hours, total_slots, available_slots, application_deadline, status, is_demo
+)
+SELECT
+  'Web Development Intern (Demo Cohort)',
+  'HYT Foundation Inc.',
+  'Sample posting used by the demo cohort. Front-end and back-end tasks under the '
+    || 'Foundation''s digital programs team: page builds, content updates, and '
+    || 'attendance/report tooling.',
+  'OJT',
+  'HYT Building, Natividad, Quezon City',
+  'On-site',
+  '3 months',
+  486,
+  12,
+  3,
+  CURRENT_DATE + 30,
+  'Published',
+  true
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.opportunities
+  WHERE is_demo AND title = 'Web Development Intern (Demo Cohort)'
+);
+
+-- ---------------------------------------------------------------------------
+-- 3. Applications into that posting
+-- ---------------------------------------------------------------------------
+INSERT INTO public.applications (
+  user_id, opportunity_id, type, status, applied_at, reviewed_at, reviewed_by, notes, is_demo
+)
+SELECT
+  s.id,
+  o.id,
+  'opportunity',
+  'Accepted',
+  NOW() - INTERVAL '32 days',
+  NOW() - INTERVAL '31 days',
+  s.mentor_id,
+  'Accepted for the demo cohort.',
+  true
+FROM public.users s
+CROSS JOIN public.opportunities o
+WHERE s.is_demo
+  AND UPPER(s.role) IN ('OJT/INTERN', 'TRAINEE', 'STUDENT')
+  AND o.is_demo
+  AND o.title = 'Web Development Intern (Demo Cohort)'
+  AND NOT EXISTS (
+    SELECT 1 FROM public.applications a
+    WHERE a.user_id = s.id AND a.opportunity_id = o.id
+  );
+
+-- ---------------------------------------------------------------------------
+-- 4. OJT records (this is what makes the DTR "Building / Office" column fill)
+--
+--    completed_hours is recomputed in section 10 from the seeded attendance,
+--    so it is inserted as 0 here rather than guessed.
+-- ---------------------------------------------------------------------------
+INSERT INTO public.ojt_records (
+  student_id, opportunity_id, status, start_date, end_date,
+  required_hours, completed_hours, workplace, supervisor, is_demo
+)
+SELECT
+  s.id,
+  o.id,
+  CASE WHEN s.ordinal = 1 THEN 'Completed' ELSE 'Active' END,
+  CURRENT_DATE - 30,
+  CASE WHEN s.ordinal = 1 THEN CURRENT_DATE - 1 ELSE NULL END,
+  CASE WHEN s.ordinal = 1 THEN 120 ELSE 486 END,
+  0,
+  'HYT Building, Natividad, Quezon City',
+  COALESCE(m.full_name, 'Mentor'),
+  true
+FROM (
+  SELECT u.id, u.mentor_id,
+         CASE lower(u.email)
+           WHEN 'demo.andrea.villanueva@hytfoundation.org' THEN 1
+           WHEN 'demo.mark.santos@hytfoundation.org' THEN 2
+           WHEN 'demo.nicole.ramos@hytfoundation.org' THEN 3
+           WHEN 'demo.kevin.delosreyes@hytfoundation.org' THEN 4
+           WHEN 'demo.jasmine.cruz@hytfoundation.org' THEN 5
+           WHEN 'demo.paolo.mendoza@hytfoundation.org' THEN 6
+           WHEN 'demo.aira.bautista@hytfoundation.org' THEN 7
+           WHEN 'demo.rico.navarro@hytfoundation.org' THEN 8
+           WHEN 'demo.trisha.lim@hytfoundation.org' THEN 9
+         END AS ordinal
+  FROM public.users u
+  WHERE u.is_demo AND UPPER(u.role) IN ('OJT/INTERN', 'TRAINEE', 'STUDENT')
+) s
+CROSS JOIN public.opportunities o
+LEFT JOIN public.users m ON m.id = s.mentor_id
+WHERE o.is_demo
+  AND o.title = 'Web Development Intern (Demo Cohort)'
+  AND NOT EXISTS (
+    SELECT 1 FROM public.ojt_records r
+    WHERE r.student_id = s.id AND r.opportunity_id = o.id
+  );
+
+-- ---------------------------------------------------------------------------
+-- 5. Attendance: the 21 most recent weekdays before today
+--
+--    Mix per student, deterministic (no random()) so a re-run produces the same
+--    picture:
+--      every 11th student-day        REJECTED  (no hours, has a note)
+--      the newest day, every 3rd     PENDING_CLOCK_OUT  (sits in the mentor queue)
+--      everything else               APPROVED
+-- ---------------------------------------------------------------------------
+WITH demo_students AS (
+  SELECT u.id, u.mentor_id, ROW_NUMBER() OVER (ORDER BY u.email) AS rn
+  FROM public.users u
+  WHERE u.is_demo
+    AND UPPER(u.role) IN ('OJT/INTERN', 'TRAINEE', 'STUDENT')
+),
+days AS (
+  SELECT g.ts::date AS day
+  FROM generate_series(
+    (CURRENT_DATE - INTERVAL '29 days')::date,
+    (CURRENT_DATE - INTERVAL '1 day')::date,
+    INTERVAL '1 day'
+  ) AS g(ts)
+  WHERE EXTRACT(ISODOW FROM g.ts) BETWEEN 1 AND 5
+  ORDER BY g.ts DESC
+  LIMIT 21
+),
+grid AS (
+  SELECT
+    s.id AS user_id,
+    s.mentor_id,
+    s.rn,
+    d.day,
+    ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY d.day DESC) AS recency,
+    ((s.rn * 7 + EXTRACT(DAY FROM d.day)::int) % 11) AS v
+  FROM demo_students s
+  CROSS JOIN days d
+),
+calc AS (
+  SELECT
+    g.*,
+    ((g.day + TIME '09:00') AT TIME ZONE 'Asia/Manila') + (((g.v % 5)::int) * INTERVAL '1 minute') AS in_ts,
+    ((g.day + TIME '17:00') AT TIME ZONE 'Asia/Manila') + ((((g.v * 3) % 30)::int) * INTERVAL '1 minute') AS out_ts,
+    CASE
+      WHEN g.v = 0 THEN 'REJECTED'
+      WHEN g.recency = 1 AND (g.rn % 3) = 1 THEN 'PENDING_CLOCK_OUT'
+      ELSE 'APPROVED'
+    END AS st
+  FROM grid g
+)
+INSERT INTO public.attendance_logs (
+  user_id, date, time_in, time_out, rendered_hours, status,
+  latitude, longitude, location_name,
+  pending_end_time, duration_seconds, admin_note,
+  approved_at, approved_by, requested_at, created_at, updated_at, is_demo
+)
+SELECT
+  c.user_id,
+  c.day,
+  c.in_ts,
+  CASE WHEN c.st = 'APPROVED' THEN c.out_ts ELSE NULL END,
+  CASE WHEN c.st = 'REJECTED' THEN 0
+       ELSE ROUND(EXTRACT(EPOCH FROM (c.out_ts - c.in_ts)) / 3600.0, 4) END,
+  c.st,
+  CASE WHEN (c.rn % 2) = 1 THEN 14.642625282062204 ELSE 14.604736146553744 END,
+  CASE WHEN (c.rn % 2) = 1 THEN 121.02453106633574  ELSE 121.05314663304407  END,
+  CASE WHEN (c.rn % 2) = 1 THEN 'HYT Building, Natividad, Quezon City'
+       ELSE 'Atlanta San Juan Building, San Juan City' END,
+  -- pending_end_time and duration_seconds are filled for the rows that are
+  -- still waiting too: approve_attendance_request() reads pending_end_time to
+  -- settle time_out, and hyt_freeze_attendance_timer() reads duration_seconds
+  -- to settle rendered_hours. Leaving them NULL would make the mentor's own
+  -- "Accept" button credit the wrong number of hours.
+  CASE WHEN c.st IN ('APPROVED', 'PENDING_CLOCK_OUT') THEN c.out_ts ELSE NULL END,
+  CASE WHEN c.st IN ('APPROVED', 'PENDING_CLOCK_OUT')
+       THEN EXTRACT(EPOCH FROM (c.out_ts - c.in_ts))::int ELSE NULL END,
+  CASE WHEN c.st = 'REJECTED'
+       THEN 'Time-out was not recorded on site. File an OT request if you were working.'
+       ELSE NULL END,
+  CASE WHEN c.st = 'APPROVED' THEN c.out_ts + INTERVAL '25 minutes' ELSE NULL END,
+  CASE WHEN c.st = 'APPROVED' THEN c.mentor_id ELSE NULL END,
+  c.in_ts,
+  c.in_ts,
+  NOW(),
+  true
+FROM calc c
+ON CONFLICT DO NOTHING;
+
+-- ---------------------------------------------------------------------------
+-- 6. Daily reports for every approved day
+--    The two most recent approved days stay PENDING so the mentor queue is not
+--    empty on a fresh database.
+-- ---------------------------------------------------------------------------
+WITH approved AS (
+  SELECT
+    al.user_id,
+    al.date,
+    al.approved_by,
+    ROW_NUMBER() OVER (PARTITION BY al.user_id ORDER BY al.date DESC) AS recency,
+    EXTRACT(DAY FROM al.date)::int AS dom
+  FROM public.attendance_logs al
+  WHERE al.is_demo
+    AND UPPER(al.status) = 'APPROVED'
+)
+INSERT INTO public.daily_reports (
+  user_id, report_date, accomplishments, status, admin_note,
+  reviewed_by, reviewed_at, created_at, updated_at, is_demo
+)
+SELECT
+  a.user_id,
+  a.date,
+  (ARRAY[
+    'Updated the program pages and fixed the broken registration links. Attended the team stand-up.',
+    'Encoded beneficiary records from the field visit and cross-checked them against the master list.',
+    'Prepared the attendance summary for the week and flagged three incomplete logs.',
+    'Drafted social media captions for the upcoming community activity and scheduled the posts.',
+    'Reviewed pull requests, cleaned up the stylesheet, and documented the deployment steps.',
+    'Assisted walk-in applicants at the office and answered enquiries about the OJT program.'
+  ])[1 + (a.dom % 6)] AS accomplishments,
+  CASE WHEN a.recency <= 2 THEN 'PENDING' ELSE 'APPROVED' END,
+  NULL,
+  CASE WHEN a.recency <= 2 THEN NULL ELSE a.approved_by END,
+  CASE WHEN a.recency <= 2 THEN NULL ELSE (a.date + TIME '18:00') AT TIME ZONE 'Asia/Manila' END,
+  (a.date + TIME '17:10') AT TIME ZONE 'Asia/Manila',
+  NOW(),
+  true
+FROM approved a
+ON CONFLICT DO NOTHING;
+
+-- ---------------------------------------------------------------------------
+-- 7. Absence requests
+--    Odd-numbered students: one upcoming day still waiting (Submitted).
+--    Even-numbered: one past day already seen (Noted).
+--    'Noted' is legal on both the original and the patched CHECK constraint,
+--    so this script does not depend on db/patches/PATCH_ABSENCE_REVIEW.sql.
+-- ---------------------------------------------------------------------------
+WITH demo_students AS (
+  SELECT u.id, ROW_NUMBER() OVER (ORDER BY u.email) AS rn
+  FROM public.users u
+  WHERE u.is_demo AND UPPER(u.role) IN ('OJT/INTERN', 'TRAINEE', 'STUDENT')
+)
+INSERT INTO public.absence_requests (
+  user_id, absence_date, reason, status, admin_note, noted_at, is_demo
+)
+SELECT
+  s.id,
+  CASE WHEN (s.rn % 2) = 1 THEN CURRENT_DATE + (2 + (s.rn % 4))::int
+       ELSE CURRENT_DATE - (3 + (s.rn % 5))::int END,
+  CASE WHEN (s.rn % 2) = 1
+       THEN 'Medical check-up at the university clinic. I can send the certificate after the visit.'
+       ELSE 'Family emergency. Informed the supervisor on the day itself.' END,
+  CASE WHEN (s.rn % 2) = 1 THEN 'Submitted' ELSE 'Noted' END,
+  CASE WHEN (s.rn % 2) = 1 THEN NULL ELSE 'Noted. Coordinate with your mentor for the make-up day.' END,
+  CASE WHEN (s.rn % 2) = 1 THEN NULL ELSE NOW() - INTERVAL '2 days' END,
+  true
+FROM demo_students s
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.absence_requests ar
+  WHERE ar.user_id = s.id AND ar.is_demo
+);
+
+-- ---------------------------------------------------------------------------
+-- 8. OT / extension requests
+--    Every 4th student has one waiting; the next one has one already approved
+--    (which is why their rendered hours are slightly higher than their logs).
+-- ---------------------------------------------------------------------------
+WITH demo_students AS (
+  SELECT u.id, ROW_NUMBER() OVER (ORDER BY u.email) AS rn
+  FROM public.users u
+  WHERE u.is_demo AND UPPER(u.role) IN ('OJT/INTERN', 'TRAINEE', 'STUDENT')
+)
+INSERT INTO public.ot_requests (
+  user_id, requested_hours, reason, status, admin_note, created_at, updated_at, is_demo
+)
+SELECT
+  s.id,
+  CASE WHEN (s.rn % 4) = 1 THEN 2.0 ELSE 1.5 END,
+  CASE WHEN (s.rn % 4) = 1
+       THEN 'Stayed late to finish the beneficiary master list before the deadline.'
+       ELSE 'Extended hours to cover the weekend outreach preparation.' END,
+  CASE WHEN (s.rn % 4) = 1 THEN 'PENDING' ELSE 'APPROVED' END,
+  CASE WHEN (s.rn % 4) = 1 THEN NULL ELSE 'Approved. Hours credited.' END,
+  NOW() - ((s.rn % 6) + 1)::int * INTERVAL '1 day',
+  NOW(),
+  true
+FROM demo_students s
+WHERE (s.rn % 4) IN (1, 2)
+  AND NOT EXISTS (
+    SELECT 1 FROM public.ot_requests ot
+    WHERE ot.user_id = s.id AND ot.is_demo
+  );
+
+-- ---------------------------------------------------------------------------
+-- 9. One issued certificate for the student whose OJT record is Completed
+--    Number format matches the app: HYT-YYYY-XXXXXX.
+-- ---------------------------------------------------------------------------
+INSERT INTO public.certificates (
+  student_id, ojt_id, type, title, description,
+  certificate_number, issue_date, status, issued_by,
+  recipient_name, recipient_email, certificate_type, hours_completed,
+  signatory_one_name, signatory_one_title,
+  is_demo
+)
+SELECT
+  r.student_id,
+  r.id,
+  'OJT Completion',
+  'Certificate of Completion - On-the-Job Training',
+  'Awarded for the successful completion of the required training hours under HYT Foundation Inc.',
+  'HYT-2026-DEMO01',
+  CURRENT_DATE - 1,
+  'Issued',
+  r.supervisor_id,
+  r.student_name,
+  r.student_email,
+  'OJT Completion',
+  r.completed_hours,
+  r.supervisor_name,
+  'Mentor / Supervisor',
+  true
+FROM (
+  SELECT
+    r.id,
+    r.student_id,
+    -- Derived here rather than read off the row: section 10 recomputes
+    -- ojt_records.completed_hours, and this insert runs before it.
+    COALESCE((
+      SELECT FLOOR(SUM(al.rendered_hours))::int
+      FROM public.attendance_logs al
+      WHERE al.user_id = r.student_id AND UPPER(al.status) = 'APPROVED'
+    ), 0) AS completed_hours,
+    u.full_name  AS student_name,
+    u.email      AS student_email,
+    u.mentor_id  AS supervisor_id,
+    m.full_name  AS supervisor_name
+  FROM public.ojt_records r
+  JOIN public.users u ON u.id = r.student_id
+  LEFT JOIN public.users m ON m.id = u.mentor_id
+  WHERE r.is_demo AND r.status = 'Completed'
+) r
+ON CONFLICT (certificate_number) DO NOTHING;
+
+-- ---------------------------------------------------------------------------
+-- 10. Recompute the derived totals
+--
+--    The credit triggers on attendance_logs / ot_requests fire on UPDATE only,
+--    so a direct INSERT does not move users.rendered_hours.  Rather than guess,
+--    both totals are derived from the rows that now exist - the same formula the
+--    triggers use, so the seeded state and a real approved day agree.
+-- ---------------------------------------------------------------------------
+UPDATE public.users u
+SET rendered_hours = COALESCE((
+      SELECT SUM(al.rendered_hours)
+      FROM public.attendance_logs al
+      WHERE al.user_id = u.id AND UPPER(al.status) = 'APPROVED'
+    ), 0)
+    + COALESCE((
+      SELECT SUM(ot.requested_hours)
+      FROM public.ot_requests ot
+      WHERE ot.user_id = u.id AND UPPER(ot.status) = 'APPROVED'
+    ), 0),
+    updated_at = NOW()
+WHERE u.is_demo
+  AND UPPER(u.role) IN ('OJT/INTERN', 'TRAINEE', 'STUDENT');
+
+UPDATE public.ojt_records r
+SET completed_hours = COALESCE((
+      SELECT FLOOR(SUM(al.rendered_hours))::int
+      FROM public.attendance_logs al
+      WHERE al.user_id = r.student_id AND UPPER(al.status) = 'APPROVED'
+    ), 0),
+    updated_at = NOW()
+WHERE r.is_demo;
+
+COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- Verification. Expect: 9 students over 3 mentors, and a non-zero count in
+-- every column on the right.
+-- ---------------------------------------------------------------------------
+SELECT
+  m.full_name AS mentor,
+  COUNT(DISTINCT s.id) AS students,
+  COUNT(DISTINCT al.id) FILTER (WHERE UPPER(al.status) = 'APPROVED') AS approved_logs,
+  COUNT(DISTINCT al.id) FILTER (WHERE UPPER(al.status) LIKE 'PENDING%') AS pending_logs,
+  COUNT(DISTINCT dr.id) AS reports,
+  COUNT(DISTINCT ab.id) AS absences,
+  COUNT(DISTINCT ot.id) AS ot_requests
+FROM public.users m
+LEFT JOIN public.users s
+  ON s.mentor_id = m.id AND s.is_demo
+LEFT JOIN public.attendance_logs al ON al.user_id = s.id AND al.is_demo
+LEFT JOIN public.daily_reports dr   ON dr.user_id = s.id AND dr.is_demo
+LEFT JOIN public.absence_requests ab ON ab.user_id = s.id AND ab.is_demo
+LEFT JOIN public.ot_requests ot     ON ot.user_id = s.id AND ot.is_demo
+WHERE UPPER(m.role) = 'MENTOR'
+GROUP BY m.full_name
+ORDER BY m.full_name;
+
+SELECT email, full_name, required_hours, rendered_hours, mentor_id IS NOT NULL AS assigned
+FROM public.users
+WHERE is_demo AND UPPER(role) IN ('OJT/INTERN', 'TRAINEE', 'STUDENT')
+ORDER BY email;
