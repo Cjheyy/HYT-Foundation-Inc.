@@ -14,9 +14,13 @@
 --   by `is_demo = true` or by the exact email in the `v_people` list.
 --
 -- PREREQUISITES
---   1. db/migrations/MENTOR_ROLE_MIGRATION.sql        (mentor role + is_demo)
---   2. db/migrations/DEMO_DATA_FLAGS.sql              (is_demo on child tables)
---   3. db/seed/SEED_MENTOR_ACCOUNTS.sql               (the three mentors)
+--   Only one: the three MENTOR accounts must exist
+--   (db/seed/SEED_MENTOR_ACCOUNTS.sql).  Without them the students are created
+--   but left unassigned, and the script says so in a NOTICE.
+--
+--   Nothing else. Section 0 adds every column the seed writes, so this file
+--   does not need DEMO_DATA_FLAGS.sql or SUPABASE_SLOT_CERTIFICATE_MIGRATION.sql
+--   to have been run first. Two runs already failed on exactly that assumption.
 --
 -- LOGINS CREATED
 --   demo.andrea.villanueva@gmail.com     HytDemo2026!
@@ -31,9 +35,10 @@
 --   the logins you actually sign in with. Only the student domain changed.
 --
 -- RE-RUNNABLE
---   Every insert is guarded, so running it twice does not duplicate anything.
---   Attendance and reports rely on the existing unique (user_id, date) indexes
---   plus ON CONFLICT DO NOTHING; everything else is guarded by NOT EXISTS.
+--   Every insert is guarded by NOT EXISTS, so running it twice does not
+--   duplicate anything - including attendance and daily reports, which are
+--   guarded in the query rather than only by the unique (user_id, date) index
+--   that a migration would have created.
 --
 -- TO REMOVE IT AGAIN
 --   db/seed/DEMO_90_CLEANUP.sql
@@ -41,10 +46,88 @@
 
 BEGIN;
 
--- password_hash is NOT NULL in the original schema and was made nullable by
--- db/patches/FIX_SUPABASE_500_ERRORS.sql.  Repeating it here keeps this script
--- runnable on a database where that patch was skipped.  No-op otherwise.
+-- ---------------------------------------------------------------------------
+-- 0. SCHEMA GUARDS
+--
+--    Every column this script writes is declared here with ADD COLUMN IF NOT
+--    EXISTS.  Two runs in a row failed on a column that a file in db/migrations
+--    would have added but that this database never received:
+--
+--      ERROR 42703: column "is_demo" of relation "opportunities" does not exist
+--      ERROR 42703: column "recipient_name" of relation "certificates" ...
+--
+--    Neither was a bug in the seed; both were a schema that was older than the
+--    repository.  Declaring the columns here makes this one paste that cannot
+--    depend on which migrations were run first, and every statement is a no-op
+--    on a database that is already up to date.
+--
+--    Nothing is dropped, renamed or narrowed.  The canonical definitions still
+--    live in db/migrations/DEMO_DATA_FLAGS.sql and
+--    db/migrations/SUPABASE_SLOT_CERTIFICATE_MIGRATION.sql; this is the same
+--    DDL, repeated so the seeder can stand on its own.
+-- ---------------------------------------------------------------------------
 ALTER TABLE public.users ALTER COLUMN password_hash DROP NOT NULL;
+
+ALTER TABLE public.users
+  ADD COLUMN IF NOT EXISTS first_name VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS last_name VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS school VARCHAR(255),
+  ADD COLUMN IF NOT EXISTS course VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS year_level VARCHAR(20),
+  ADD COLUMN IF NOT EXISTS required_hours INTEGER,
+  ADD COLUMN IF NOT EXISTS rendered_hours NUMERIC(8, 2) DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS application_status VARCHAR(30) DEFAULT 'PENDING_APPROVAL',
+  ADD COLUMN IF NOT EXISTS mentor_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
+
+ALTER TABLE public.opportunities
+  ADD COLUMN IF NOT EXISTS total_slots INTEGER,
+  ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
+
+ALTER TABLE public.applications
+  ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
+
+ALTER TABLE public.ojt_records
+  ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
+
+ALTER TABLE public.attendance_logs
+  ADD COLUMN IF NOT EXISTS latitude NUMERIC(10, 7),
+  ADD COLUMN IF NOT EXISTS longitude NUMERIC(10, 7),
+  ADD COLUMN IF NOT EXISTS location_name VARCHAR(120),
+  ADD COLUMN IF NOT EXISTS pending_end_time TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS duration_seconds INTEGER,
+  ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS approved_by UUID REFERENCES public.users(id),
+  ADD COLUMN IF NOT EXISTS requested_at TIMESTAMPTZ DEFAULT NOW(),
+  ADD COLUMN IF NOT EXISTS admin_note TEXT,
+  ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
+
+ALTER TABLE public.daily_reports
+  ADD COLUMN IF NOT EXISTS accomplishments TEXT,
+  ADD COLUMN IF NOT EXISTS admin_note TEXT,
+  ADD COLUMN IF NOT EXISTS reviewed_by UUID REFERENCES public.users(id),
+  ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
+
+ALTER TABLE public.absence_requests
+  ADD COLUMN IF NOT EXISTS admin_note TEXT,
+  ADD COLUMN IF NOT EXISTS noted_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
+
+ALTER TABLE public.ot_requests
+  ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
+
+ALTER TABLE public.certificates
+  ADD COLUMN IF NOT EXISTS recipient_name VARCHAR(255),
+  ADD COLUMN IF NOT EXISTS recipient_email VARCHAR(255),
+  ADD COLUMN IF NOT EXISTS certificate_type VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS hours_completed INTEGER,
+  ADD COLUMN IF NOT EXISTS signatory_one_name VARCHAR(255),
+  ADD COLUMN IF NOT EXISTS signatory_one_title VARCHAR(255),
+  ADD COLUMN IF NOT EXISTS signatory_two_name VARCHAR(255),
+  ADD COLUMN IF NOT EXISTS signatory_two_title VARCHAR(255),
+  ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
 
 -- ---------------------------------------------------------------------------
 -- 1. The demo students
@@ -372,6 +455,14 @@ SELECT
   NOW(),
   true
 FROM calc c
+-- Guarded in the query as well as by ON CONFLICT: the unique (user_id, date)
+-- index is created by a migration, and this database has already shown that not
+-- every migration in the repository was applied. Without this, a second run on
+-- a database missing that index would silently double every day.
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.attendance_logs al
+  WHERE al.user_id = c.user_id AND al.date = c.day
+)
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
@@ -413,6 +504,10 @@ SELECT
   NOW(),
   true
 FROM approved a
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.daily_reports dr
+  WHERE dr.user_id = a.user_id AND dr.report_date = a.date
+)
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
