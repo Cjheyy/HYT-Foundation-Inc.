@@ -84,39 +84,5 @@
   outline-offset: 3px;
 }
 
-.posting-card-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: auto;
-  padding-top: 12px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--teal);
-  transition: gap 0.18s ease, color 0.18s ease;
-}
-
-.posting-card-cta-arrow {
-  transition: transform 0.18s ease;
-}
-
-.card-clickable:hover .posting-card-cta,
-.card-clickable:focus-visible .posting-card-cta {
-  color: var(--strong-orange);
-}
-
-.card-clickable:hover .posting-card-cta-arrow,
-.card-clickable:focus-visible .posting-card-cta-arrow {
-  transform: translateX(3px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .posting-card-cta,
-  .posting-card-cta-arrow {
-    transition: none;
-  }
-  .card-clickable:hover .posting-card-cta-arrow,
-  .card-clickable:focus-visible .posting-card-cta-arrow {
-    transform: none;
-  }
-}
+/* The foot-of-card affordance (`.card-cta`) lives in index.css, because the
+   Programmes, Events and Home rails use the same one. */

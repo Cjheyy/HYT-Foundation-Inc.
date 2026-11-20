@@ -384,12 +384,16 @@ input, textarea, select {
      .program-card      public  /programs + /events
      .opportunity-card  public  /opportunities
      .card--posting     student /student/events + /student/opportunities
+     .reveal-card       Home    featured OJT / programme / event rails
    `.card--posting` had NO rule anywhere before this, so those two student
-   listings never got the treatment.
+   listings never got the treatment.  `.reveal-card` was in the same position:
+   the Home rails stretched to one height but their CTA rows did not, so a
+   short card carried a band of dead space under its own footer.
    -------------------------------------------------------------------------- */
 .program-card,
 .opportunity-card,
-.card--posting {
+.card--posting,
+.reveal-card {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -410,7 +414,8 @@ input, textarea, select {
    :not() guards the reveal wipe, which the DOM also places last. */
 .program-card > *:last-child:not(.reveal-wipe),
 .opportunity-card > *:last-child:not(.reveal-wipe),
-.card--posting > *:last-child:not(.reveal-wipe) {
+.card--posting > *:last-child:not(.reveal-wipe),
+.reveal-card > *:last-child:not(.reveal-wipe) {
   margin-top: auto;
 }
 
@@ -436,6 +441,71 @@ input, textarea, select {
   padding-bottom: 8px !important;
   font-size: 14px !important;
   line-height: 21px !important;
+}
+
+/* --------------------------------------------------------------------------
+   The card CTA.
+
+   When the whole card is already the click target, a "View Details" button
+   inside it is a SECOND control for the same destination - and a nested
+   interactive element, which is invalid markup and a keyboard trap.  It is
+   replaced by this: a decorative line of text pinned to the card foot. It is
+   `aria-hidden` at the call site because the card itself carries the link.
+
+   `margin-top: auto` repeats what the `*:last-child` rule above does, so the
+   line stays at the foot even when it is wrapped in `.program-cta`.
+   -------------------------------------------------------------------------- */
+.card-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--teal);
+  transition: gap 0.18s ease, color 0.18s ease;
+}
+
+.card-cta-arrow {
+  transition: transform 0.18s ease;
+}
+
+/* When a card has a second, genuinely different action (Apply Now), the
+   decorative CTA and the real button share one foot row instead of stacking. */
+.card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.card-actions .card-cta {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.card-clickable:hover .card-cta,
+.card-clickable:focus-visible .card-cta {
+  color: var(--strong-orange);
+}
+
+.card-clickable:hover .card-cta-arrow,
+.card-clickable:focus-visible .card-cta-arrow {
+  transform: translateX(3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-cta,
+  .card-cta-arrow {
+    transition: none;
+  }
+
+  .card-clickable:hover .card-cta-arrow,
+  .card-clickable:focus-visible .card-cta-arrow {
+    transform: none;
+  }
 }
 
 .card-clickable:hover {

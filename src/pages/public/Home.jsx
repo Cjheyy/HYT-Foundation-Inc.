@@ -439,10 +439,12 @@ export function Home() {
                     <span className="meta-item"><Icon name="pin" size={14} /> {opp.location}</span>
                     <span className="meta-item"><Icon name="clock" size={14} /> {opp.requiredHours} hours</span>
                   </div>
-                  <div style={{ marginTop: '12px', display: 'flex', gap: '8px' }}>
-                    <Button size="sm" style={{ flex: 1 }} onClick={(e) => { e.stopPropagation(); navigate(`/opportunities/${opp.id}`); }}>View Details</Button>
+                  <div className="card-actions">
+                    <span className="card-cta" aria-hidden="true">
+                      View details <span className="card-cta-arrow">&#8594;</span>
+                    </span>
                     {!isAdmin && (
-                      <Button size="sm" variant="outline" style={{ flex: 1 }} onClick={(e) => { e.stopPropagation(); if (!state.currentUser) setAuthPromptOpen(true); else navigate(`/opportunities/${opp.id}`); }}>Apply Now</Button>
+                      <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); if (!state.currentUser) setAuthPromptOpen(true); else navigate(`/opportunities/${opp.id}`); }}>Apply Now</Button>
                     )}
                   </div>
                 </Card>
@@ -479,10 +481,12 @@ export function Home() {
                     <span className="meta-item"><Icon name="pin" size={14} /> {program.location}</span>
                     <span className="meta-item"><Icon name="calendar" size={14} /> {program.schedule}</span>
                   </div>
-                  <div style={{ marginTop: '12px', display: 'flex', gap: '8px' }}>
-                    <Button size="sm" style={{ flex: 1 }} onClick={(e) => { e.stopPropagation(); navigate(`/programs/${program.id}`); }}>View Details</Button>
+                  <div className="card-actions">
+                    <span className="card-cta" aria-hidden="true">
+                      View details <span className="card-cta-arrow">&#8594;</span>
+                    </span>
                     {!isAdmin && (
-                      <Button size="sm" variant="outline" style={{ flex: 1 }} onClick={(e) => { e.stopPropagation(); if (!state.currentUser) setAuthPromptOpen(true); else navigate(`/programs/${program.id}`); }}>Apply Now</Button>
+                      <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); if (!state.currentUser) setAuthPromptOpen(true); else navigate(`/programs/${program.id}`); }}>Apply Now</Button>
                     )}
                   </div>
                 </Card>
@@ -518,10 +522,12 @@ export function Home() {
                     <span className="meta-item"><Icon name="pin" size={14} /> {event.location}</span>
                     <span className="meta-item"><Icon name="calendar" size={14} /> {formatEventWindow(event)}</span>
                   </div>
-                  <div style={{ marginTop: '12px', display: 'flex', gap: '8px' }}>
-                    <Button size="sm" style={{ flex: 1 }} onClick={(e) => { e.stopPropagation(); navigate('/events'); }}>View Details</Button>
+                  <div className="card-actions">
+                    <span className="card-cta" aria-hidden="true">
+                      View details <span className="card-cta-arrow">&#8594;</span>
+                    </span>
                     {!isAdmin && (
-                      <Button size="sm" variant="outline" style={{ flex: 1 }} onClick={(e) => { e.stopPropagation(); if (!state.currentUser) setAuthPromptOpen(true); else navigate('/events'); }}>Apply Now</Button>
+                      <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); if (!state.currentUser) setAuthPromptOpen(true); else navigate('/events'); }}>Apply Now</Button>
                     )}
                   </div>
                 </Card>

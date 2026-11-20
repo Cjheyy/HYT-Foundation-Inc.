@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { Card } from '../../components/Card';
 import { Badge } from '../../components/Badge';
@@ -32,7 +32,17 @@ export function MentorStudents() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
-  const [stage, setStage] = useState('');
+  /**
+   * `?stage=Ongoing` seeds the filter, so the dashboard's "Ongoing" and
+   * "Completed" tiles land on the right list instead of on an unfiltered one.
+   * Read once as the initial value - the Select stays the source of truth
+   * afterwards, so changing it does not fight the URL.
+   */
+  const [searchParams] = useSearchParams();
+  const [stage, setStage] = useState(() => {
+    const requested = searchParams.get('stage');
+    return STAGE_OPTIONS.includes(requested) ? requested : '';
+  });
   const [sort, setSort] = useState('name');
 
   useEffect(() => {

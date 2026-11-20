@@ -122,9 +122,9 @@ export function Opportunities() {
                         second, competing click target - and a full-width button
                         inside a card reads as a bar, not an action. The affordance
                         is the card's hover/focus state. */}
-                    <span className="posting-card-cta" aria-hidden="true">
+                    <span className="card-cta" aria-hidden="true">
                       {isAdmin ? 'View details' : 'View details and apply'}
-                      <span className="posting-card-cta-arrow">&#8594;</span>
+                      <span className="card-cta-arrow">&#8594;</span>
                     </span>
                   </Card>
                 );

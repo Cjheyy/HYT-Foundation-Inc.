@@ -1,0 +1,166 @@
+/* Module shortcut tiles.
+ *
+ * One tile shape for the student, trainee and mentor dashboards.  Colours come
+ * from the shared tokens in index.css so the tile repaints with the theme
+ * instead of hard-coding a light surface that turns unreadable in dark mode.
+ *
+ * The tile is an <a>.  Everything below is presentational - the link itself
+ * carries the semantics, the focus ring and the keyboard behaviour.
+ *
+ * SPECIFICITY NOTE - every child colour rule is written `.module-card .x`, not
+ * a bare `.x`.  index.css paints `.card :is(p, span, li, ...)` at (0,1,1), so a
+ * single-class rule on a span inside a card LOSES: the count pill came out
+ * grey instead of white and the icon well lost its teal.  Prefixing the parent
+ * takes each rule to (0,2,0), which is the documented way out of that trap.
+ */
+
+.module-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+  gap: 12px;
+}
+
+.module-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* Extra bottom room is for the arrow, which is anchored to the corner so it
+     sits at the same place in every tile no matter how long the hint runs. */
+  padding: 16px 16px 32px;
+  min-height: 126px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  text-decoration: none;
+  color: var(--dark-text);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+/* Anchored rather than in the flow: as a flow child it landed on the hint's
+   baseline, which read as part of the sentence instead of a "go" affordance. */
+.module-card .module-card-arrow {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--muted-text);
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.module-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary-orange);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.10);
+}
+
+.module-card:hover .module-card-arrow {
+  color: var(--accent-text);
+  transform: translateX(3px);
+}
+
+/* Keyboard users get the same affordance as the mouse.  Without this the tile
+   is reachable but invisible, which is worse than not being reachable. */
+.module-card:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+  border-color: var(--teal);
+}
+
+.module-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.module-card .module-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--tint-cool);
+  /* --info-text, not --teal: the vivid brand teal is only 2.6:1 on this tint,
+     while --info-text is the deep sibling in light mode and the light sibling
+     in dark mode. One token, legible in both, no per-theme override. */
+  color: var(--info-text);
+  flex-shrink: 0;
+}
+
+.module-card .module-card-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  /* --accent-strong pairs with --surface text in BOTH themes: deep orange with
+     white in light, light orange with near-black in dark. A fixed white on
+     --primary-orange was only 3.2:1, which fails at 11px. */
+  background: var(--accent-strong);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.module-card .module-card-label {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--dark-text);
+}
+
+.module-card .module-card-hint {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted-text);
+}
+
+/* Tones only repaint the icon well.  The pill keeps one colour so a row of
+   tiles reads as one set rather than three different components.
+
+   Every colour here is a `--*-text` token, which already flips between a deep
+   shade in light mode and a light shade in dark mode. That is why there is no
+   `[data-theme='dark']` block in this file. */
+.module-card.module-card--warning .module-card-icon {
+  background: var(--warning-surface);
+  color: var(--warning-text);
+}
+
+.module-card.module-card--success .module-card-icon {
+  background: var(--success-surface);
+  color: var(--success-text);
+}
+
+@media (max-width: 640px) {
+  .module-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .module-card {
+    min-height: 112px;
+    padding: 14px 14px 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .module-card,
+  .module-card-arrow {
+    transition: none;
+  }
+
+  .module-card:hover {
+    transform: none;
+  }
+
+  .module-card:hover .module-card-arrow {
+    transform: none;
+  }
+}

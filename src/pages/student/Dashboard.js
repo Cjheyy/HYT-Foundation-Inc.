@@ -5,6 +5,7 @@ import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { Badge } from '../../components/Badge';
 import { Modal } from '../../components/Modal';
+import { ModuleCard, ModuleGrid } from '../../components/ModuleCard';
 import { Icon } from '../../components/icons';
 import { getApplicationsByStudent } from '../../services/applicationService';
 import { getOJTByStudent } from '../../services/ojtService';
@@ -128,6 +129,18 @@ export function StudentDashboard() {
       (item) => String(item.status).toLowerCase() === 'published' && isEventActive(item)
     ),
     [events]
+  );
+
+  /**
+   * Open OJT postings, tested the same way the Opportunities page tests them
+   * (`published` AND still inside its window).  Counting on status alone would
+   * promise postings the page then hides.
+   */
+  const openPostings = useMemo(
+    () => (opportunities || []).filter(
+      (item) => String(item.status).toLowerCase() === 'published' && isEventActive(item)
+    ).length,
+    [opportunities]
   );
 
   const journeyStages = [
@@ -418,43 +431,46 @@ export function StudentDashboard() {
           </div>
         </Card>
 
-        {/* Quick Actions */}
+        {/* Quick Actions - the same four destinations, rendered as module
+            tiles. Each tile is a real link, so the whole box is the target and
+            the count sits inside it rather than in a second control. */}
         <Card className="dashboard-card quick-actions-card">
           <div className="card-header">
             <h3 className="card-title">Quick Actions</h3>
           </div>
-          <div className="quick-actions">
-            <button
-              className="action-button"
-              onClick={() => navigate('/student/opportunities')}
-            >
-              <span className="action-icon"><Icon name="target" size={20} /></span>
-              <span className="action-label">Browse Opportunities</span>
-            </button>
-            <button
-              className="action-button"
-              onClick={() => navigate('/student/applications')}
-            >
-              <span className="action-icon"><Icon name="file" size={20} /></span>
-              <span className="action-label">My Applications</span>
-            </button>
+          <ModuleGrid label="Quick actions">
+            <ModuleCard
+              to="/student/opportunities"
+              icon="target"
+              label="Browse Opportunities"
+              hint={openPostings > 0
+                ? `${openPostings} open posting${openPostings === 1 ? '' : 's'}`
+                : 'No open postings right now'}
+            />
+            <ModuleCard
+              to="/student/applications"
+              icon="file"
+              label="My Applications"
+              count={myApplications.length}
+              hint={activeApplications.length > 0
+                ? `${activeApplications.length} still in play`
+                : 'Nothing in progress'}
+            />
             {myOJT && (
-              <button
-                className="action-button"
-                onClick={() => navigate('/student/daily-reports')}
-              >
-                <span className="action-icon"><Icon name="file" size={20} /></span>
-                <span className="action-label">Submit Daily Report</span>
-              </button>
+              <ModuleCard
+                to="/student/daily-reports"
+                icon="clock"
+                label="Submit Daily Report"
+                hint="Log the hours you worked"
+              />
             )}
-            <button
-              className="action-button"
-              onClick={() => navigate('/student/certificates')}
-            >
-              <span className="action-icon"><Icon name="award" size={20} /></span>
-              <span className="action-label">View Certificates</span>
-            </button>
-          </div>
+            <ModuleCard
+              to="/student/certificates"
+              icon="award"
+              label="View Certificates"
+              hint="Your issued records"
+            />
+          </ModuleGrid>
         </Card>
       </div>
 

@@ -5,6 +5,7 @@ import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { Badge } from '../../components/Badge';
 import { Modal } from '../../components/Modal';
+import { ModuleCard, ModuleGrid } from '../../components/ModuleCard';
 import { Icon } from '../../components/icons';
 import { getApplicationsByStudent } from '../../services/applicationService';
 import { getEventSlotState, isEventActive } from '../../services/supabaseService';
@@ -61,6 +62,14 @@ export function TraineeDashboard() {
       (item) => String(item.status).toLowerCase() === 'published' && isEventActive(item)
     ),
     [events]
+  );
+
+  /** Open trainee programmes, tested the same way the Programmes page tests them. */
+  const openPrograms = useMemo(
+    () => (programs || []).filter(
+      (item) => String(item.status).toLowerCase() === 'published' && isEventActive(item)
+    ).length,
+    [programs]
   );
 
   const journeyStages = [
@@ -271,41 +280,43 @@ export function TraineeDashboard() {
           </div>
         </Card>
 
-        {/* Quick Actions */}
+        {/* Quick Actions - the same four destinations, rendered as module
+            tiles. Each tile is a real link, so the whole box is the target. */}
         <Card className="dashboard-card quick-actions-card">
           <div className="card-header">
             <h3 className="card-title">Quick Actions</h3>
           </div>
-          <div className="quick-actions">
-            <button
-              className="action-button"
-              onClick={() => navigate('/trainee/programs')}
-            >
-              <span className="action-icon"><Icon name="target" size={20} /></span>
-              <span className="action-label">Browse Programs</span>
-            </button>
-            <button
-              className="action-button"
-              onClick={() => navigate('/trainee/applications')}
-            >
-              <span className="action-icon"><Icon name="file" size={20} /></span>
-              <span className="action-label">My Applications</span>
-            </button>
-            <button
-              className="action-button"
-              onClick={() => navigate('/trainee/attendance')}
-            >
-              <span className="action-icon"><Icon name="check" size={20} /></span>
-              <span className="action-label">Check Attendance</span>
-            </button>
-            <button
-              className="action-button"
-              onClick={() => navigate('/trainee/certificates')}
-            >
-              <span className="action-icon"><Icon name="award" size={20} /></span>
-              <span className="action-label">View Certificates</span>
-            </button>
-          </div>
+          <ModuleGrid label="Quick actions">
+            <ModuleCard
+              to="/trainee/programs"
+              icon="book"
+              label="Browse Programs"
+              hint={openPrograms > 0
+                ? `${openPrograms} open program${openPrograms === 1 ? '' : 's'}`
+                : 'No open programs right now'}
+            />
+            <ModuleCard
+              to="/trainee/applications"
+              icon="file"
+              label="My Applications"
+              count={myApplications.length}
+              hint={acceptedCount > 0
+                ? `${acceptedCount} accepted`
+                : 'Nothing accepted yet'}
+            />
+            <ModuleCard
+              to="/trainee/attendance"
+              icon="check"
+              label="Check Attendance"
+              hint="Your session log"
+            />
+            <ModuleCard
+              to="/trainee/certificates"
+              icon="award"
+              label="View Certificates"
+              hint="Your issued records"
+            />
+          </ModuleGrid>
         </Card>
       </div>
 

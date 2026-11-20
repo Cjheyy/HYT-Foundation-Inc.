@@ -43,17 +43,22 @@ export function MentorDashboard() {
 
   useEffect(() => { load(); }, [load]);
 
+  /**
+   * Each figure is also a shortcut to the screen that owns it, so a pending
+   * count is one click from the queue it is counting.  `to` is the module, not
+   * a filtered view: the destination pages already scope to this mentor.
+   */
   const metrics = useMemo(() => {
     if (!workload) return [];
     return [
-      { key: 'students', label: 'Assigned students', value: workload.totalStudents, tone: 'neutral' },
-      { key: 'ongoing', label: 'Ongoing', value: workload.ongoing, tone: 'info' },
-      { key: 'completed', label: 'Completed', value: workload.completed, tone: 'success' },
-      { key: 'behind', label: 'Behind schedule', value: workload.behindSchedule, tone: workload.behindSchedule > 0 ? 'warning' : 'neutral' },
-      { key: 'attendance', label: 'Pending attendance', value: workload.pendingAttendance, tone: workload.pendingAttendance > 0 ? 'warning' : 'neutral' },
-      { key: 'reports', label: 'Pending reports', value: workload.pendingReports, tone: workload.pendingReports > 0 ? 'warning' : 'neutral' },
-      { key: 'absences', label: 'Pending absences', value: workload.pendingAbsences, tone: workload.pendingAbsences > 0 ? 'warning' : 'neutral' },
-      { key: 'hours', label: 'Verified hours', value: workload.verifiedHours, tone: 'neutral' }
+      { key: 'students', label: 'Assigned students', value: workload.totalStudents, tone: 'neutral', to: '/mentor/students' },
+      { key: 'ongoing', label: 'Ongoing', value: workload.ongoing, tone: 'info', to: '/mentor/students?stage=Ongoing' },
+      { key: 'completed', label: 'Completed', value: workload.completed, tone: 'success', to: '/mentor/students?stage=Completed' },
+      { key: 'behind', label: 'Behind schedule', value: workload.behindSchedule, tone: workload.behindSchedule > 0 ? 'warning' : 'neutral', to: '/mentor/students' },
+      { key: 'attendance', label: 'Pending attendance', value: workload.pendingAttendance, tone: workload.pendingAttendance > 0 ? 'warning' : 'neutral', to: '/mentor/attendance' },
+      { key: 'reports', label: 'Pending reports', value: workload.pendingReports, tone: workload.pendingReports > 0 ? 'warning' : 'neutral', to: '/mentor/daily-reports' },
+      { key: 'absences', label: 'Pending absences', value: workload.pendingAbsences, tone: workload.pendingAbsences > 0 ? 'warning' : 'neutral', to: '/mentor/absences' },
+      { key: 'hours', label: 'Verified hours', value: workload.verifiedHours, tone: 'neutral', to: '/mentor/dtr' }
     ];
   }, [workload]);
 
@@ -91,12 +96,21 @@ export function MentorDashboard() {
         />
       ) : (
         <>
-          <div className="mentor-metrics">
+          <div className="mentor-metrics mentor-metrics--dashboard">
             {metrics.map((metric) => (
-              <Card key={metric.key} className={`metric-card mentor-metric mentor-metric--${metric.tone}`}>
+              /* A real link, not a clickable div: the metric is a shortcut to
+                 the module that owns the figure, so it must middle-click and
+                 sit in the tab order like any other navigation. */
+              <Link
+                key={metric.key}
+                to={metric.to}
+                className={`card metric-card mentor-metric mentor-metric--${metric.tone} mentor-metric--link`}
+                aria-label={`${metric.label}: ${metric.value}`}
+              >
                 <span className="mentor-metric-value">{metric.value}</span>
                 <span className="mentor-metric-label">{metric.label}</span>
-              </Card>
+                <span className="mentor-metric-go" aria-hidden="true">&#8594;</span>
+              </Link>
             ))}
           </div>
 

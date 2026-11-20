@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { Card } from '../../components/Card';
-import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { Select } from '../../components/Select';
 import { EmptyState } from '../../components/EmptyState';
@@ -117,11 +116,17 @@ export function Programs() {
                         <span key={idx} className="thrust-tag">{thrust}</span>
                       ))}
                     </div>
-                    {/* Pinned by the shared flex-column card rule, so the row
-                        of cards shows one button baseline. */}
-                    <Button size="sm" style={{ width: '100%' }}>
-                      View Details
-                    </Button>
+                    {/* The card itself opens the programme, so there is no
+                        button here. A full-width "View Details" inside a
+                        clickable card is a second control for the same
+                        destination - and a nested interactive element. The
+                        `.program-cta` wrapper pins this line to the card foot
+                        without stretching it into a bar. */}
+                    <div className="program-cta">
+                      <span className="card-cta" aria-hidden="true">
+                        View details <span className="card-cta-arrow">&#8594;</span>
+                      </span>
+                    </div>
                   </Card>
                 );
               })}

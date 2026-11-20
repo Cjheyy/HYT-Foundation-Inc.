@@ -30,6 +30,26 @@
   gap: 14px;
 }
 
+/* The dashboard has exactly eight figures.  `auto-fit` fitted seven of them on
+   one row and left the eighth alone on the next, which reads as a mistake
+   rather than a layout.  Four per row gives two even rows; the shared strip on
+   the other mentor screens keeps the adaptive rule. */
+.mentor-metrics--dashboard {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .mentor-metrics--dashboard { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 820px) {
+  .mentor-metrics--dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 480px) {
+  .mentor-metrics--dashboard { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* `.metric-card` supplies the surface, radius, shadow and hover lift. */
 .mentor-metric {
   display: flex;
@@ -38,14 +58,17 @@
   padding: 18px 20px;
 }
 
-.mentor-metric-value {
+/* Prefixed with the parent on purpose. index.css paints every span inside a
+   card with `.card :is(p, span, ...)` at (0,1,1), so a bare `.mentor-metric-value`
+   (0,1,0) lost and the figures rendered in --muted-text instead of --dark-text. */
+.mentor-metric .mentor-metric-value {
   font-size: 26px;
   font-weight: 700;
   line-height: 1.1;
   color: var(--dark-text);
 }
 
-.mentor-metric-label {
+.mentor-metric .mentor-metric-label {
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -53,9 +76,51 @@
   color: var(--muted-text);
 }
 
-.mentor-metric--warning .mentor-metric-value { color: var(--accent-text); }
-.mentor-metric--success .mentor-metric-value { color: #1B7F5A; }
-.mentor-metric--info .mentor-metric-value { color: var(--teal); }
+/* Status colours come from the `--*-text` tokens, which already flip between a
+   deep shade in light mode and a light one in dark mode. The previous values
+   were fixed hexes: #1B7F5A on the dark surface was unreadable. */
+.mentor-metric--warning .mentor-metric-value { color: var(--warning-text); }
+.mentor-metric--success .mentor-metric-value { color: var(--success-text); }
+.mentor-metric--info .mentor-metric-value { color: var(--info-text); }
+
+/* Metric tiles are links. `.card` already paints the surface and the hover
+   lift, so this only removes the anchor's own styling and adds the arrow. */
+.mentor-metric--link {
+  position: relative;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.mentor-metric--link:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+
+.mentor-metric-go {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--muted-text);
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.mentor-metric--link:hover .mentor-metric-go {
+  color: var(--accent-text);
+  transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mentor-metric-go {
+    transition: none;
+  }
+
+  .mentor-metric--link:hover .mentor-metric-go {
+    transform: none;
+  }
+}
 
 .mentor-panel {
   padding: 20px 22px;
