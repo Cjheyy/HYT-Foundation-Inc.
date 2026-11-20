@@ -19,8 +19,16 @@
 --   3. db/seed/SEED_MENTOR_ACCOUNTS.sql               (the three mentors)
 --
 -- LOGINS CREATED
---   demo.andrea.villanueva@hytfoundation.org   HytDemo2026!
+--   demo.andrea.villanueva@gmail.com     HytDemo2026!
 --   ... one address per person below, same password.
+--
+--   The student addresses are @gmail.com on purpose: RegisterWizard.jsx refuses
+--   anything that does not end in "@gmail.com", so a demo student on another
+--   domain would be a record the app itself would never have accepted.
+--
+--   The three MENTOR addresses stay @hytfoundation.org because those accounts
+--   already exist in the database (db/seed/SEED_MENTOR_ACCOUNTS.sql) and are
+--   the logins you actually sign in with. Only the student domain changed.
 --
 -- RE-RUNNABLE
 --   Every insert is guarded, so running it twice does not duplicate anything.
@@ -41,9 +49,13 @@ ALTER TABLE public.users ALTER COLUMN password_hash DROP NOT NULL;
 -- ---------------------------------------------------------------------------
 -- 1. The demo students
 --
---    ordinal 1 is deliberately "nearly finished": a shorter requirement and an
---    OJT record already Completed, which is what makes the issued certificate
---    in section 9 legitimate rather than decorative.
+--    The first person is deliberately "nearly finished": a shorter requirement
+--    (120 h instead of 486 h) and, in section 4, an OJT record already marked
+--    Completed. That is what makes the issued certificate in section 9 rest on
+--    real numbers instead of being decorative.
+--
+--    Section 4 keys "who is completed" off `required_hours <= 120`, not off an
+--    email address, so renaming a demo account cannot move the certificate.
 -- ---------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -60,31 +72,31 @@ BEGIN
 
   FOR v_person IN
     SELECT * FROM (VALUES
-      (1, 'Andrea Villanueva', 'demo.andrea.villanueva@hytfoundation.org', 'Andrea', 'Villanueva',
+      (1, 'Andrea Villanueva', 'demo.andrea.villanueva@gmail.com', 'Andrea', 'Villanueva',
        'Polytechnic University of the Philippines', 'BS Information Technology', '3rd Year', 120,
        'mentor1@hytfoundation.org'),
-      (2, 'Mark Joseph Santos', 'demo.mark.santos@hytfoundation.org', 'Mark Joseph', 'Santos',
+      (2, 'Mark Joseph Santos', 'demo.mark.santos@gmail.com', 'Mark Joseph', 'Santos',
        'Quezon City University', 'BS Computer Science', '4th Year', 486,
        'mentor1@hytfoundation.org'),
-      (3, 'Nicole Ramos', 'demo.nicole.ramos@hytfoundation.org', 'Nicole', 'Ramos',
+      (3, 'Nicole Ramos', 'demo.nicole.ramos@gmail.com', 'Nicole', 'Ramos',
        'University of the East', 'BS Business Administration', '3rd Year', 486,
        'mentor1@hytfoundation.org'),
-      (4, 'Kevin Delos Reyes', 'demo.kevin.delosreyes@hytfoundation.org', 'Kevin', 'Delos Reyes',
+      (4, 'Kevin Delos Reyes', 'demo.kevin.delosreyes@gmail.com', 'Kevin', 'Delos Reyes',
        'Technological University of the Philippines', 'BS Information Systems', '4th Year', 486,
        'mentor2@hytfoundation.org'),
-      (5, 'Jasmine Cruz', 'demo.jasmine.cruz@hytfoundation.org', 'Jasmine', 'Cruz',
+      (5, 'Jasmine Cruz', 'demo.jasmine.cruz@gmail.com', 'Jasmine', 'Cruz',
        'Far Eastern University', 'BS Accountancy', '3rd Year', 486,
        'mentor2@hytfoundation.org'),
-      (6, 'Paolo Mendoza', 'demo.paolo.mendoza@hytfoundation.org', 'Paolo', 'Mendoza',
+      (6, 'Paolo Mendoza', 'demo.paolo.mendoza@gmail.com', 'Paolo', 'Mendoza',
        'Mapua University', 'BS Computer Engineering', '4th Year', 486,
        'mentor2@hytfoundation.org'),
-      (7, 'Aira Bautista', 'demo.aira.bautista@hytfoundation.org', 'Aira', 'Bautista',
+      (7, 'Aira Bautista', 'demo.aira.bautista@gmail.com', 'Aira', 'Bautista',
        'Centro Escolar University', 'BS Office Administration', '2nd Year', 486,
        'mentor3@hytfoundation.org'),
-      (8, 'Rico Navarro', 'demo.rico.navarro@hytfoundation.org', 'Rico', 'Navarro',
+      (8, 'Rico Navarro', 'demo.rico.navarro@gmail.com', 'Rico', 'Navarro',
        'STI College', 'BS Information Technology', '3rd Year', 486,
        'mentor3@hytfoundation.org'),
-      (9, 'Trisha Lim', 'demo.trisha.lim@hytfoundation.org', 'Trisha', 'Lim',
+      (9, 'Trisha Lim', 'demo.trisha.lim@gmail.com', 'Trisha', 'Lim',
        'San Beda University', 'BS Marketing Management', '4th Year', 486,
        'mentor3@hytfoundation.org')
     ) AS t(ordinal, full_name, email, first_name, last_name, school, course, year_level, req_hours, mentor_email)
@@ -249,27 +261,20 @@ INSERT INTO public.ojt_records (
 SELECT
   s.id,
   o.id,
-  CASE WHEN s.ordinal = 1 THEN 'Completed' ELSE 'Active' END,
+  -- The student seeded with the short requirement (120 h) is the one whose
+  -- record is already Completed, which is what the issued certificate in
+  -- section 9 rests on. Keyed on a data property, not on an email address, so
+  -- renaming a demo account cannot silently move the certificate.
+  CASE WHEN COALESCE(s.required_hours, 0) <= 120 THEN 'Completed' ELSE 'Active' END,
   CURRENT_DATE - 30,
-  CASE WHEN s.ordinal = 1 THEN CURRENT_DATE - 1 ELSE NULL END,
-  CASE WHEN s.ordinal = 1 THEN 120 ELSE 486 END,
+  CASE WHEN COALESCE(s.required_hours, 0) <= 120 THEN CURRENT_DATE - 1 ELSE NULL END,
+  CASE WHEN COALESCE(s.required_hours, 0) <= 120 THEN 120 ELSE 486 END,
   0,
   'HYT Building, Natividad, Quezon City',
   COALESCE(m.full_name, 'Mentor'),
   true
 FROM (
-  SELECT u.id, u.mentor_id,
-         CASE lower(u.email)
-           WHEN 'demo.andrea.villanueva@hytfoundation.org' THEN 1
-           WHEN 'demo.mark.santos@hytfoundation.org' THEN 2
-           WHEN 'demo.nicole.ramos@hytfoundation.org' THEN 3
-           WHEN 'demo.kevin.delosreyes@hytfoundation.org' THEN 4
-           WHEN 'demo.jasmine.cruz@hytfoundation.org' THEN 5
-           WHEN 'demo.paolo.mendoza@hytfoundation.org' THEN 6
-           WHEN 'demo.aira.bautista@hytfoundation.org' THEN 7
-           WHEN 'demo.rico.navarro@hytfoundation.org' THEN 8
-           WHEN 'demo.trisha.lim@hytfoundation.org' THEN 9
-         END AS ordinal
+  SELECT u.id, u.mentor_id, u.required_hours
   FROM public.users u
   WHERE u.is_demo AND UPPER(u.role) IN ('OJT/INTERN', 'TRAINEE', 'STUDENT')
 ) s

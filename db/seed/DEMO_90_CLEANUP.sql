@@ -64,6 +64,17 @@ ORDER BY email;
 -- ---------------------------------------------------------------------------
 BEGIN;
 
+-- Snapshot the demo student ids before anything is deleted.
+--
+-- The auth cleanup needs these ids, and by that point public.users no longer
+-- has them. Keying off the id instead of an email pattern means the domain can
+-- change (the students are @gmail.com, the mentors @hytfoundation.org) without
+-- this script quietly missing rows. Drops itself on COMMIT or ROLLBACK.
+CREATE TEMP TABLE demo_student_ids ON COMMIT DROP AS
+SELECT id
+FROM public.users
+WHERE is_demo AND UPPER(role) IN ('OJT/INTERN', 'TRAINEE', 'STUDENT');
+
 -- Child rows first. Deleting the demo students below would cascade most of
 -- these anyway, but being explicit means a row that somehow lost its parent
 -- (or was attached to a real account) is still removed by the flag.
@@ -78,24 +89,14 @@ DELETE FROM public.ojt_records        WHERE is_demo;
 -- Assignment history for the demo students. Cascades from users, but doing it
 -- here keeps the order obvious.
 DELETE FROM public.mentor_assignments
-WHERE student_id IN (
-  SELECT id FROM public.users
-  WHERE is_demo AND UPPER(role) IN ('OJT/INTERN', 'TRAINEE', 'STUDENT')
-);
+WHERE student_id IN (SELECT id FROM demo_student_ids);
 
 -- The accounts themselves: public profile first, then the auth rows. Leaving
 -- the auth row behind would make a re-run of the seeder reuse a stale identity.
-DELETE FROM public.users
-WHERE is_demo AND UPPER(role) IN ('OJT/INTERN', 'TRAINEE', 'STUDENT');
+DELETE FROM public.users WHERE id IN (SELECT id FROM demo_student_ids);
 
-DELETE FROM auth.identities
-WHERE user_id IN (
-  SELECT id FROM auth.users
-  WHERE lower(email) LIKE 'demo.%@hytfoundation.org'
-);
-
-DELETE FROM auth.users
-WHERE lower(email) LIKE 'demo.%@hytfoundation.org';
+DELETE FROM auth.identities WHERE user_id IN (SELECT id FROM demo_student_ids);
+DELETE FROM auth.users      WHERE id       IN (SELECT id FROM demo_student_ids);
 
 -- The posting last: its children are already gone.
 DELETE FROM public.opportunities WHERE is_demo;
