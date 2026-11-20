@@ -8,6 +8,20 @@
 --   published OJT posting, an OJT record each, about a month of attendance,
 --   daily reports, absence requests, OT requests and one issued certificate.
 --
+--   THE PROGRAM IS INHERITED FROM THE MENTOR.
+--   A mentor is scoped to one program (users.mentor_program, set by
+--   db/migrations/MENTOR_PROGRAM_SCOPING.sql) and assign_student_to_mentor()
+--   refuses a cross-program pair. So each demo student is created with the
+--   role that matches the mentor they are assigned to:
+--
+--     mentor_program = 'TRAINEE'  ->  student role 'Trainee'
+--     mentor_program = 'OJT'      ->  student role 'OJT/Intern'
+--
+--   An earlier draft hard-coded all nine as OJT/Intern, which put every one of
+--   them straight into the mismatch report once the mentors were correctly
+--   scoped to TRAINEE. To seed an OJT cohort instead, point the mentor_email
+--   column at an OJT mentor.
+--
 -- WHAT THIS DOES NOT DO
 --   It never reads, updates or deletes a row that is not flagged `is_demo`.
 --   Real accounts are invisible to every statement below - each one is scoped
@@ -79,6 +93,10 @@ ALTER TABLE public.users
   ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS application_status VARCHAR(30) DEFAULT 'PENDING_APPROVAL',
   ADD COLUMN IF NOT EXISTS mentor_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
+  -- Read by section 1 to decide each demo student's role. Declared here so the
+  -- seed does not require MENTOR_PROGRAM_SCOPING.sql to have run first; that
+  -- file is still the one that adds the CHECK constraint and the guard.
+  ADD COLUMN IF NOT EXISTS mentor_program TEXT,
   ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT false;
 
 ALTER TABLE public.opportunities
@@ -146,6 +164,8 @@ DECLARE
   v_mentor   UUID;
   v_admin    UUID;
   v_id       UUID;
+  v_program  TEXT;
+  v_role     TEXT;
 BEGIN
   SELECT id INTO v_admin
   FROM public.users
@@ -186,6 +206,24 @@ BEGIN
   LOOP
     v_id := NULL;
 
+    -- Resolve the mentor FIRST, because the demo student's program follows the
+    -- mentor's program. A mentor is scoped to exactly one program
+    -- (users.mentor_program, see MENTOR_PROGRAM_SCOPING.sql) and
+    -- assign_student_to_mentor() refuses a cross-program assignment. Hard-coding
+    -- these nine as OJT/Intern put every one of them in the mismatch report the
+    -- moment the mentors were correctly scoped to TRAINEE.
+    --
+    -- A mentor with no row here leaves v_mentor and v_program NULL; the role
+    -- then falls back to OJT/Intern and the assignment block below reports the
+    -- missing mentor instead of failing.
+    SELECT id, UPPER(COALESCE(mentor_program, 'OJT'))
+      INTO v_mentor, v_program
+    FROM public.users
+    WHERE lower(email) = lower(v_person.mentor_email)
+      AND UPPER(role) = 'MENTOR';
+
+    v_role := CASE WHEN v_program = 'TRAINEE' THEN 'Trainee' ELSE 'OJT/Intern' END;
+
     SELECT id INTO v_id FROM public.users WHERE lower(email) = lower(v_person.email);
     IF v_id IS NULL THEN
       SELECT id INTO v_id FROM auth.users WHERE lower(email) = lower(v_person.email);
@@ -208,7 +246,7 @@ BEGIN
         '{"provider":"email","providers":["email"]}'::jsonb,
         jsonb_build_object(
           'full_name', v_person.full_name,
-          'requested_role', 'OJT/Intern'
+          'requested_role', v_role
         ),
         '', '', '', ''
       );
@@ -233,7 +271,7 @@ BEGIN
     )
     SELECT
       v_id, lower(v_person.email), v_person.full_name, v_person.first_name, v_person.last_name,
-      'OJT/Intern', v_person.school, v_person.course, v_person.year_level, v_person.req_hours,
+      v_role, v_person.school, v_person.course, v_person.year_level, v_person.req_hours,
       true, 'APPROVED', true
     WHERE NOT EXISTS (SELECT 1 FROM public.users WHERE id = v_id);
 
@@ -241,7 +279,7 @@ BEGIN
     SET full_name = v_person.full_name,
         first_name = v_person.first_name,
         last_name = v_person.last_name,
-        role = 'OJT/Intern',
+        role = v_role,
         school = v_person.school,
         course = v_person.course,
         year_level = v_person.year_level,
@@ -254,12 +292,10 @@ BEGIN
 
     -- Assignment. Done directly rather than through assign_student_to_mentor()
     -- because that RPC is guarded by is_hyt_admin() and auth.uid() is NULL in
-    -- the SQL Editor. This writes exactly what the RPC would have written.
-    SELECT id INTO v_mentor
-    FROM public.users
-    WHERE lower(email) = lower(v_person.mentor_email)
-      AND UPPER(role) = 'MENTOR';
-
+    -- the SQL Editor. This writes exactly what the RPC would have written -
+    -- v_mentor was already resolved at the top of the loop, and the role was
+    -- derived from that mentor's program, so the pair is consistent by
+    -- construction.
     IF v_mentor IS NULL THEN
       RAISE NOTICE 'Skipped assignment for % - mentor % not found', v_person.email, v_person.mentor_email;
     ELSE

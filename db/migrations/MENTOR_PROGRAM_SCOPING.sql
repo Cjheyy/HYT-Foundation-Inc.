@@ -12,9 +12,9 @@
 --
 -- WHAT THIS ADDS
 --   1. `users.mentor_program` - 'TRAINEE' or 'OJT', set on mentor rows only.
---   2. A backfill so existing mentors keep working: they become OJT mentors,
---      because that is where the current roster sits (14 OJT/Intern vs 6
---      Trainee at the time of writing).
+--   2. A backfill so existing mentors keep working: each one inherits the
+--      program of the students they already supervise (majority wins). A
+--      mentor with no students defaults to OJT.
 --   3. A rewrite of assign_student_to_mentor() that refuses a cross-program
 --      assignment with a readable error instead of silently allowing it.
 --
@@ -54,13 +54,47 @@ END $$;
 COMMENT ON COLUMN public.users.mentor_program IS
   'Which program a mentor supervises: TRAINEE or OJT. NULL on student and admin rows.';
 
--- Existing mentors become OJT mentors. Chosen because the roster is
--- OJT-heavy; an admin can switch any of them in Admin > Mentors afterwards.
-UPDATE public.users
-SET mentor_program = 'OJT',
+-- Backfill from evidence, not from a guess.
+--
+-- An earlier draft set every existing mentor to 'OJT' on the assumption the
+-- roster was OJT-heavy. On this database that was backwards: the students
+-- those mentors actually hold are all Trainees, so every assignment landed in
+-- the mismatch report and the admin "Assign student" dropdown offered the
+-- wrong program. The rule is now: a mentor inherits the program of the
+-- students they already supervise.
+--
+--   * mentor with students      -> the majority program among them
+--   * mentor with no students   -> 'OJT' (the default a new mentor gets)
+--   * exact tie (both programs) -> 'OJT', and reported for manual review
+--
+-- db/migrations/PATCH_MENTOR_PROGRAM_BACKFILL_FIX.sql re-runs exactly this
+-- derivation, for a database where the first draft already ran.
+WITH evidence AS (
+  SELECT
+    s.mentor_id,
+    CASE WHEN UPPER(s.role) IN ('TRAINEE', 'STUDENT') THEN 'TRAINEE' ELSE 'OJT' END AS program,
+    COUNT(*) AS students
+  FROM public.users s
+  JOIN public.users m ON m.id = s.mentor_id
+  WHERE UPPER(m.role) = 'MENTOR'
+  GROUP BY 1, 2
+),
+winner AS (
+  SELECT DISTINCT ON (mentor_id) mentor_id, program
+  FROM evidence
+  ORDER BY mentor_id, students DESC, program
+)
+UPDATE public.users u
+SET mentor_program = COALESCE(w.program, 'OJT'),
     updated_at = NOW()
-WHERE UPPER(role) = 'MENTOR'
-  AND mentor_program IS NULL;
+FROM (
+  SELECT u2.id AS mentor_id, win.program
+  FROM public.users u2
+  LEFT JOIN winner win ON win.mentor_id = u2.id
+  WHERE UPPER(u2.role) = 'MENTOR'
+) w
+WHERE u.id = w.mentor_id
+  AND u.mentor_program IS NULL;
 
 -- ---------------------------------------------------------------------------
 -- assign_student_to_mentor(), now program-aware.
