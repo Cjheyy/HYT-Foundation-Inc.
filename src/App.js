@@ -26,6 +26,7 @@ import { Login } from './pages/public/Login';
 import { Register } from './pages/public/Register';
 import { ForgotPassword } from './pages/public/ForgotPassword';
 import { ResetPassword } from './pages/public/ResetPassword';
+import { ChangePassword } from './pages/public/ChangePassword';
 import { AuthConfirm } from './pages/public/AuthConfirm';
 
 // Student pages
@@ -77,13 +78,26 @@ import { ReportApprovals } from './pages/admin/ReportApprovals';
 import { ApplicationReview } from './pages/admin/ApplicationReview';
 import { DtrSummary } from './pages/admin/DtrSummary';
 
+/**
+ * The public shell.
+ *
+ * A flex column, not a fragment: the header, the page and the footer are now
+ * three rows of one 100vh-tall column, so the footer is pushed to the bottom of
+ * the window when the content is short and sits after the content when it is
+ * long. Before this, the footer was simply the next block in the document, so
+ * on a short page (login, contact) it appeared part-way up the screen with the
+ * page's leftover space below it.
+ *
+ * `<main>` is a real landmark, which also means a screen reader can jump
+ * straight past the navigation instead of walking the header links.
+ */
 function PublicLayout({ children }) {
   return (
-    <>
+    <div className="public-shell">
       <PublicHeader />
-      {children}
+      <main className="public-main">{children}</main>
       <PublicFooter />
-    </>
+    </div>
   );
 }
 
@@ -121,6 +135,10 @@ function App() {
           <Route path="/register" element={<PublicLayout><Register /></PublicLayout>} />
           <Route path="/forgot-password" element={<PublicLayout><ForgotPassword /></PublicLayout>} />
           <Route path="/reset-password" element={<PublicLayout><ResetPassword /></PublicLayout>} />
+          {/* First sign-in for an administrator-created account. Reachable only
+              with a live session; ProtectedRoute sends every other protected
+              path here while `must_change_password` is set. */}
+          <Route path="/change-password" element={<PublicLayout><ChangePassword /></PublicLayout>} />
           {/* Callback for Supabase {{ .TokenHash }} recovery/confirm emails. */}
           <Route path="/auth/confirm" element={<PublicLayout><AuthConfirm /></PublicLayout>} />
 

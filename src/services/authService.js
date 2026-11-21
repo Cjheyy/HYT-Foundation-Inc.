@@ -1,6 +1,7 @@
 import { clearPersistedSession, supabase, toCamelCase, toSnakeCase } from '../config/supabase';
 import { toast } from 'react-toastify';
 import { isApprovedAccountStatus, isPendingApplicationStatus, normalizeRole, normalizeStatus, SAFE_USER_COLUMNS } from './supabaseService';
+import { validatePassword } from '../utils/password';
 
 const AUTH_MARKER_KEY = 'hyt.auth.last-user-id';
 
@@ -244,17 +245,131 @@ export async function register(userData) {
 }
 
 // ==========================================================================
+// Email verification
+// ==========================================================================
+
+/**
+ * Supabase reports an unconfirmed address through two different surfaces
+ * depending on version: a `code` of `email_not_confirmed` on the error, or a
+ * plain 400 whose message says so. Both are matched here.
+ */
+export const isEmailNotConfirmedError = (error) => {
+  const code = String(error?.code || '').toLowerCase();
+  const message = String(error?.message || '').toLowerCase();
+  return (
+    code === 'email_not_confirmed'
+    || message.includes('email not confirmed')
+    || message.includes('email not verified')
+  );
+};
+
+/**
+ * Send the confirmation link again.
+ *
+ * Supabase rate-limits this per address (one every 60 s by default), so the
+ * caller is expected to disable its own button for a while after a success -
+ * and the rate-limit failure is translated into the same sentence the user
+ * would get from any other attempt, rather than a raw SDK string.
+ */
+export async function resendVerificationEmail(email) {
+  const client = requireSupabase();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail) throw makeAuthError('Enter the email address to resend to.', 'EMAIL_REQUIRED');
+
+  const siteUrl = (
+    process.env.REACT_APP_SITE_URL
+    || (typeof window !== 'undefined' ? window.location.origin : '')
+  ).replace(/\/$/, '');
+
+  const { error } = await client.auth.resend({
+    type: 'signup',
+    email: cleanEmail,
+    options: siteUrl ? { emailRedirectTo: `${siteUrl}/auth/confirm` } : undefined
+  });
+
+  if (error) {
+    const code = String(error.code || '').toLowerCase();
+    if (code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit'
+      || /rate limit|too many/i.test(String(error.message || ''))) {
+      throw makeAuthError(
+        'A confirmation email was sent moments ago. Wait a minute before asking for another.',
+        'EMAIL_RATE_LIMITED'
+      );
+    }
+    if (isEmailNotConfirmedError(error)) {
+      // Already confirmed - nothing to resend, and nothing is wrong.
+      return { alreadyConfirmed: true };
+    }
+    throw error;
+  }
+
+  return { sent: true };
+}
+
+// ==========================================================================
+// Forced password change
+// ==========================================================================
+
+/**
+ * Replace an administrator-issued password with the account holder's own.
+ *
+ * Order matters: Supabase must accept the new password BEFORE the local flag is
+ * cleared. If `updateUser` fails - too weak, reused, offline - the flag stays
+ * set and the portal keeps the user on the change-password screen. Clearing it
+ * first would let a failed change look like a completed one.
+ *
+ * The clear is a best-effort second step. A missing RPC (migration not run)
+ * must not fail a password that really did change; it only means the nag screen
+ * will appear once more, which is the safe direction to fail in.
+ */
+export async function changeInitialPassword(newPassword) {
+  const client = requireSupabase();
+  const strength = validatePassword(newPassword);
+  if (!strength.valid) throw makeAuthError(strength.message, 'WEAK_PASSWORD');
+
+  const { error } = await client.auth.updateUser({ password: newPassword });
+  if (error) throw error;
+
+  let flagCleared = false;
+  try {
+    const { error: clearError } = await client.rpc('hyt_clear_must_change_password');
+    flagCleared = !clearError;
+    if (clearError) console.warn('[auth] password changed but the flag was not cleared', clearError);
+  } catch (clearError) {
+    console.warn('[auth] password changed but the flag was not cleared', clearError);
+  }
+
+  return { flagCleared };
+}
+
+// ==========================================================================
 // Login and account approval gate
 // ==========================================================================
 
 export async function login(email, password, selectedAccountType = null) {
   const client = requireSupabase();
+  const cleanEmail = String(email || '').trim().toLowerCase();
   const { data: authData, error: authError } = await client.auth.signInWithPassword({
-    email: String(email || '').trim().toLowerCase(),
+    email: cleanEmail,
     password
   });
 
   if (authError) {
+    // An unconfirmed address is NOT a wrong password, and telling a mentor
+    // "invalid email or password" when the real problem is an inbox they never
+    // opened sends them to the admin for a password reset that cannot help.
+    // The caller renders a resend button off this code.
+    if (isEmailNotConfirmedError(authError)) {
+      const error = makeAuthError(
+        'This account has not confirmed its email address yet. Open the confirmation link we sent to '
+        + `${cleanEmail}, then sign in. If it never arrived, you can send it again.`,
+        'EMAIL_NOT_CONFIRMED'
+      );
+      error.email = cleanEmail;
+      toast.error('Confirm your email address before signing in.');
+      throw error;
+    }
+
     toast.error('Invalid email or password');
     throw authError;
   }

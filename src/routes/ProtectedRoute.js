@@ -76,6 +76,23 @@ export function ProtectedRoute({ children, requiredRole }) {
     return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
 
+  // An administrator-issued password must be replaced before anything else is
+  // reachable. This sits BEFORE the role check on purpose: the redirect has to
+  // win regardless of which dashboard was requested, and before any protected
+  // child mounts, so no module can load its data first and no route can be
+  // reached by typing its URL.
+  //
+  // The change-password page itself is a plain route outside this guard, so
+  // there is no loop. Admin and Student accounts never carry the flag - it is
+  // only ever set by the admin-side mentor creation flow - so they are
+  // unaffected.
+  if (currentUser.mustChangePassword || currentUser.must_change_password) {
+    if (location.pathname !== '/change-password') {
+      return <Navigate to="/change-password" replace />;
+    }
+    return children;
+  }
+
   if (requiredRole) {
     const actualRole = normalizeRole(currentUser.role);
     const expectedRole = normalizeRole(requiredRole);

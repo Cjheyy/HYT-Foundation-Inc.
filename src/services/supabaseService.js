@@ -306,6 +306,9 @@ const normalizeEventForWrite = (event = {}, kind = 'program') => {
     raw.scheduleStart = event.scheduleStart ?? event.schedule_start;
     raw.scheduleEnd = event.scheduleEnd ?? event.schedule_end;
     raw.position = event.position;
+    // A Trainee Posting carries a mentor exactly like an OJT Posting does.
+    // Same contract: undefined means "leave it alone", null means "clear it".
+    raw.mentorId = event.mentorId === undefined ? undefined : (event.mentorId || null);
   } else if (kind === 'event') {
     // An EVENT keeps the program-shaped columns (so isEventActive /
     // getEventSlotState / readEventSlots work unchanged) and adds the two
@@ -325,6 +328,10 @@ const normalizeEventForWrite = (event = {}, kind = 'program') => {
     // The role the applicant is applying for ("Software Engineer", "Barista"),
     // typed by the administrator on the posting.
     raw.position = event.position;
+    // The mentor the administrator assigned to this posting. NULL is a valid
+    // value here: a posting may be published before a mentor is chosen, and
+    // clearing the assignment has to be expressible too.
+    raw.mentorId = event.mentorId === undefined ? undefined : (event.mentorId || null);
   }
 
   const payload = toSnakeCase(raw);
@@ -350,6 +357,8 @@ export const SAFE_USER_COLUMNS = [
   'student_id', 'account_type', 'school', 'course', 'year_level', 'birthday', 'age',
   'address', 'contact_number', 'required_hours', 'rendered_hours', 'is_active',
   'application_status', 'reviewed_by', 'reviewed_at', 'rejection_reason',
+  'mentor_id', 'mentor_program', 'must_change_password',
+  'specialization', 'department', 'expertise',
   'created_at', 'updated_at', 'last_login'
 ].join(', ');
 
@@ -384,6 +393,29 @@ export const getUserById = async (userId) => {
   }
   if (result.error) throw result.error;
   return result.data ? toCamelCase(result.data) : null;
+};
+
+/**
+ * The display name of a mentor, for screens that cannot read the `users` row.
+ *
+ * A student's SELECT policy on `users` is "my own row" - so an applicant
+ * looking at a posting cannot resolve the assigned mentor themselves. The
+ * `hyt_mentor_name` RPC returns exactly one field for one id, and nothing else.
+ *
+ * Returns `null` (never throws) when the function is missing - a deployment
+ * that has not run db/migrations/OJT_MENTOR_AND_REPORT_APPROVAL.sql must still
+ * render the posting, just without the mentor line.
+ */
+export const getMentorName = async (mentorId) => {
+  if (!mentorId) return null;
+  try {
+    const client = requireSupabase();
+    const { data, error } = await client.rpc('hyt_mentor_name', { p_mentor_id: mentorId });
+    if (error) return null;
+    return data || null;
+  } catch (error) {
+    return null;
+  }
 };
 
 export const updateUser = async (userId, updates) => {
@@ -505,6 +537,7 @@ export const createProgram = async (programData) => {
     delete withoutNewColumns.position;
     delete withoutNewColumns.schedule_start;
     delete withoutNewColumns.schedule_end;
+    delete withoutNewColumns.mentor_id;
     result = await client.from('programs').insert([withoutNewColumns]).select().single();
   }
 
@@ -529,16 +562,50 @@ export const createProgram = async (programData) => {
 
 export const updateProgram = async (programId, updates) => {
   const client = requireSupabase();
-  const payload = normalizeEventForWrite(updates);
-  const { data, error } = await client
+  // `'program'` explicitly. The default is the same shape, but stating it keeps
+  // this call correct if the default ever changes, and it is what makes the
+  // mentor field survive an update that only touches the mentor.
+  const payload = normalizeEventForWrite(updates, 'program');
+  let result = await client
     .from('programs')
     .update(payload)
     .eq('id', programId)
     .select()
     .single();
 
-  if (error) throw error;
-  return toCamelCase(data);
+  // Identical contract to updateOpportunity: retry without the mentor on a
+  // deployment that has not added the column, but never report a save that
+  // dropped the mentor the admin just picked.
+  if (result.error && isMissingColumnError(result.error) && payload.mentor_id !== undefined) {
+    const withoutMentor = { ...payload };
+    delete withoutMentor.mentor_id;
+
+    if (Object.keys(withoutMentor).length === 0) {
+      throw new Error(
+        'The database is not exposing `programs.mentor_id` to the API yet. '
+        + "Run db/migrations/MENTOR_ONBOARDING.sql, then: NOTIFY pgrst, 'reload schema';"
+      );
+    }
+
+    result = await client
+      .from('programs')
+      .update(withoutMentor)
+      .eq('id', programId)
+      .select()
+      .single();
+  }
+
+  if (result.error) throw result.error;
+
+  const saved = toCamelCase(result.data);
+  if (payload.mentor_id && !saved.mentorId) {
+    throw new Error(
+      'The mentor was not saved - the database returned the programme without one. '
+      + "Run this once in the Supabase SQL Editor: NOTIFY pgrst, 'reload schema';"
+    );
+  }
+
+  return saved;
 };
 
 export const deleteProgram = async (programId) => {
@@ -668,14 +735,17 @@ export const createOpportunity = async (opportunityData) => {
     .single();
 
   // A deployment that has not run db/patches/PATCH_LISTING_DETAILS.sql has no `position`
-  // or `schedule_*` columns. Retry WITHOUT those three only, so the posting
-  // still saves with its slots, hours and deadline instead of falling all the
-  // way back to the three-column minimum below.
+  // or `schedule_*` columns, and one that has not run
+  // db/migrations/OJT_MENTOR_AND_REPORT_APPROVAL.sql has no `mentor_id`. Retry
+  // WITHOUT those four only, so the posting still saves with its slots, hours
+  // and deadline instead of falling all the way back to the three-column
+  // minimum below.
   if (result.error && isMissingColumnError(result.error)) {
     const withoutNewColumns = { ...payload };
     delete withoutNewColumns.position;
     delete withoutNewColumns.schedule_start;
     delete withoutNewColumns.schedule_end;
+    delete withoutNewColumns.mentor_id;
     result = await client.from('opportunities').insert([withoutNewColumns]).select().single();
   }
 
@@ -726,16 +796,56 @@ export const createOpportunity = async (opportunityData) => {
 
 export const updateOpportunity = async (opportunityId, updates) => {
   const client = requireSupabase();
-  const payload = normalizeEventForWrite(updates);
-  const { data, error } = await client
+  // `'opportunity'`, not the default `'program'`: the program shape writes
+  // objectives/requirements/position and drops organization/duration/
+  // required_hours, so a program-shaped update sent at a posting silently
+  // omitted every posting-only field - including the mentor.
+  const payload = normalizeEventForWrite(updates, 'opportunity');
+  let result = await client
     .from('opportunities')
     .update(payload)
     .eq('id', opportunityId)
     .select()
     .single();
 
-  if (error) throw error;
-  return toCamelCase(data);
+  // A deployment without `mentor_id` must still be able to save the rest of the
+  // posting. But the mentor must never be dropped SILENTLY: if it is the only
+  // field in the payload, there is nothing left to write and "success" would be
+  // a lie - which is exactly how a select could snap back to "Not assigned"
+  // with a green toast on screen.
+  if (result.error && isMissingColumnError(result.error) && payload.mentor_id !== undefined) {
+    const withoutMentor = { ...payload };
+    delete withoutMentor.mentor_id;
+
+    if (Object.keys(withoutMentor).length === 0) {
+      throw new Error(
+        'The database is not exposing `opportunities.mentor_id` to the API yet. '
+        + "Run this once in the Supabase SQL Editor, then try again: NOTIFY pgrst, 'reload schema';"
+      );
+    }
+
+    result = await client
+      .from('opportunities')
+      .update(withoutMentor)
+      .eq('id', opportunityId)
+      .select()
+      .single();
+  }
+
+  if (result.error) throw result.error;
+
+  const saved = toCamelCase(result.data);
+
+  // Belt and braces: the row came back, but did it come back with the mentor?
+  // A silent no-op here is indistinguishable from a save in the UI.
+  if (payload.mentor_id && !saved.mentorId) {
+    throw new Error(
+      'The mentor was not saved - the database returned the posting without one. '
+      + "Run this once in the Supabase SQL Editor: NOTIFY pgrst, 'reload schema';"
+    );
+  }
+
+  return saved;
 };
 
 export const deleteOpportunity = async (opportunityId) => {
@@ -743,6 +853,66 @@ export const deleteOpportunity = async (opportunityId) => {
   const { error } = await client.from('opportunities').delete().eq('id', opportunityId);
   if (error) throw error;
   return true;
+};
+
+/**
+ * Give a posting's mentor to the applications that never had one.
+ *
+ * Applications filed before the posting had a mentor carry NULL, and the
+ * snapshot rule means nothing fills them in later - so an admin who assigns a
+ * mentor to a live posting would still see "no mentor" on every applicant
+ * already in the queue.
+ *
+ * `is('mentor_id', null)` is the whole safety of this call: an application that
+ * already records a mentor is never touched. That keeps the snapshot promise
+ * (re-assigning a posting does not rewrite who an applicant was placed with)
+ * while fixing the rows that were never decided in the first place.
+ *
+ * Returns how many rows it filled. Never throws: a posting whose mentor was
+ * saved must not look like a failure because a follow-up bulk update was
+ * refused, and the SQL equivalent lives in
+ * db/patches/BACKFILL_APPLICATION_MENTORS.sql for a deployment where RLS
+ * blocks this path.
+ */
+export const backfillApplicationMentors = async (opportunityId, mentorId) => {
+  if (!opportunityId || !mentorId) return 0;
+  try {
+    const client = requireSupabase();
+    const { data, error } = await client
+      .from('applications')
+      .update({ mentor_id: mentorId })
+      .eq('opportunity_id', opportunityId)
+      .is('mentor_id', null)
+      .select('id');
+    if (error) return 0;
+    return Array.isArray(data) ? data.length : 0;
+  } catch (error) {
+    return 0;
+  }
+};
+
+/**
+ * The Trainee Posting twin of `backfillApplicationMentors`.
+ *
+ * Same contract, keyed on `program_id` instead of `opportunity_id`. Kept as a
+ * separate export rather than a `kind` argument so a caller can never pass the
+ * wrong column name and quietly update nothing.
+ */
+export const backfillProgramApplicationMentors = async (programId, mentorId) => {
+  if (!programId || !mentorId) return 0;
+  try {
+    const client = requireSupabase();
+    const { data, error } = await client
+      .from('applications')
+      .update({ mentor_id: mentorId })
+      .eq('program_id', programId)
+      .is('mentor_id', null)
+      .select('id');
+    if (error) return 0;
+    return Array.isArray(data) ? data.length : 0;
+  } catch (error) {
+    return 0;
+  }
 };
 
 /**
@@ -953,13 +1123,36 @@ export const getEventSlotStateById = async (table, id) => {
  * `applications.check_application_target` requires EXACTLY ONE of program_id /
  * opportunity_id / event_id to be set, so every branch nulls the other two.
  */
-const buildProgramApplicationPayload = (userId, eventId, kind) => {
+const buildProgramApplicationPayload = (userId, eventId, kind, mentorId = null) => {
   if (kind === 'event') {
     return { userId, programId: null, opportunityId: null, eventId, type: 'event', status: 'Applied' };
   }
-  return kind === 'program'
-    ? { userId, programId: eventId, opportunityId: null, eventId: null, type: 'program', status: 'Applied' }
-    : { userId, programId: null, opportunityId: eventId, eventId: null, type: 'opportunity', status: 'Applied' };
+  if (kind === 'program') {
+    // A Trainee Posting carries a mentor for the same reason an OJT Posting
+    // does: the administrator places the applicant under a named mentor, and
+    // the application snapshots it at apply time.
+    return {
+      userId,
+      programId: eventId,
+      opportunityId: null,
+      eventId: null,
+      type: 'program',
+      status: 'Applied',
+      mentorId: mentorId || null
+    };
+  }
+  // An OJT posting application carries the mentor assigned to that posting.
+  // It is captured here, at the moment of applying, so the application keeps
+  // the mentor it was made against even if the posting is re-assigned later.
+  return {
+    userId,
+    programId: null,
+    opportunityId: eventId,
+    eventId: null,
+    type: 'opportunity',
+    status: 'Applied',
+    mentorId: mentorId || null
+  };
 };
 
 /**
@@ -1078,7 +1271,17 @@ export const applyToEvent = async (kind, eventId, userId) => {
     await assertEventApplicationAllowed(client, userId, eventId, slotRow || {});
   }
 
-  const payload = toSnakeCase(buildProgramApplicationPayload(userId, eventId, kind));
+  // The mentor is taken from the posting the student picked, never from the
+  // client's own state: the form does not let a student choose a mentor, and
+  // the only trustworthy source is the row that was just read.
+  //
+  // Both posting kinds carry one. An EVENT listing has no mentor concept, so
+  // the value stays null there and the column is left untouched.
+  const postingMentorId = (kind === 'opportunity' || kind === 'program')
+    ? (slotRow?.mentor_id || slotRow?.mentorId || null)
+    : null;
+
+  const payload = toSnakeCase(buildProgramApplicationPayload(userId, eventId, kind, postingMentorId));
   // Keep only columns present in every generation of the applications table.
   delete payload.id;
   let created = null;
@@ -1098,6 +1301,18 @@ export const applyToEvent = async (kind, eventId, userId) => {
   }
   if (insertResult.error && insertResult.error.code === '23514') {
     insertResult = await attemptInsert('PENDING_APPROVAL');
+  }
+  // A deployment that has not run db/migrations/OJT_MENTOR_AND_REPORT_APPROVAL.sql
+  // has no `applications.mentor_id`. Applying must still work there - the
+  // mentor is then recovered from the posting at read time instead.
+  if (insertResult.error && isMissingColumnError(insertResult.error) && payload.mentor_id !== undefined) {
+    const withoutMentor = { ...payload };
+    delete withoutMentor.mentor_id;
+    insertResult = await client
+      .from('applications')
+      .insert([{ ...withoutMentor, status: payload.status || 'Applied' }])
+      .select('*')
+      .single();
   }
   created = insertResult.data;
   createError = insertResult.error;
@@ -2713,9 +2928,23 @@ export const submitReportSlot = async ({ userId, studentId, reportDate, slot, en
     });
   }
 
+  // A day the mentor returned must become reviewable again once the student
+  // has acted on the feedback. Without this the row stays REJECTED forever and
+  // `review_daily_report()` refuses it ("no longer pending"), so the mentor
+  // could never approve the corrected day. `admin_note` is deliberately kept:
+  // it is the feedback the student was working from, and the history of what
+  // was asked for has to survive the correction.
+  const returned = ['REJECTED', 'RETURNED'].includes(
+    String(existing.status || '').trim().toUpperCase()
+  );
+
   const { data, error } = await client
     .from('daily_reports')
-    .update({ slot_entries: entries, accomplishments })
+    .update({
+      slot_entries: entries,
+      accomplishments,
+      ...(returned ? { status: 'PENDING' } : {})
+    })
     .eq('id', existing.id)
     .select()
     .single();

@@ -318,12 +318,22 @@ export function checkGeofence(
     accuracy: hasAccuracy ? accuracy : null
   };
 
-  if (hasAccuracy && accuracy > GEOFENCE_MAX_ACCURACY_METERS) {
-    return { ...base, allowed: false, reason: 'imprecise' };
-  }
-
+  // Distance is judged FIRST, and that order matters.
+  //
+  // A fix can be both far away and vague at the same time, and the accuracy
+  // gate used to win that race. A trainee 3.4 km from HYT Building with a
+  // ±128 m fix was told "your location is only accurate to ±128 m" - advice
+  // that implies walking outside would fix it, when even a perfect fix would
+  // still be refused. The distance is the fact a person can act on, so it is
+  // reported whenever it is decisive.
   if (nearest.distance > radiusMeters) {
     return { ...base, allowed: false, reason: 'outside' };
+  }
+
+  // Only a fix that is near enough to plausibly be inside the fence reaches
+  // here, which is the only situation where "get a better fix" is true advice.
+  if (hasAccuracy && accuracy > GEOFENCE_MAX_ACCURACY_METERS) {
+    return { ...base, allowed: false, reason: 'imprecise' };
   }
 
   // Optional conservative reading: the reported point is inside, but is the

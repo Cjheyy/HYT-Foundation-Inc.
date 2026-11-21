@@ -2451,3 +2451,45 @@ body {
 .card .requirement-admin-remarks { color: var(--muted-text); }
 .card .requirement-file-link.danger { color: var(--muted-text); }
 .card .requirement-form-error { color: var(--muted-text); }
+
+/* ==========================================================================
+   Public shell - header / page / footer as one column
+   ==========================================================================
+   The footer used to be the next block in the document with a fixed
+   `margin-top: 100px`. On a short page (login, contact, a 404) that put it
+   part-way up the window with dead space underneath, and on a long page it
+   still carried a fixed 100px of air. Neither is a spacing problem - the page
+   simply never had a height to distribute.
+
+   These three rules give it one. `min-height: 100vh` on the shell, `flex: 1` on
+   the middle row, and the footer is last by construction: pushed down when
+   there is spare room, after the content when there is not. No hardcoded
+   height, so a page that grows (or a phone that rotates) needs no new number.
+   ========================================================================== */
+
+.public-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.public-main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Every public page forces `min-height: 100vh` on its own root. Inside the
+   shell that measured the whole window and THEN the header and the footer were
+   added on top, so the document was always taller than the viewport and the
+   footer sat below the fold - on all of them, not just the short ones.
+   The shell owns the height now; a page just fills the space it is handed.
+
+   Two classes plus the universal selector, so this out-ranks the single-class
+   rule in each page's own stylesheet (which is imported later). */
+.public-shell > .public-main > * {
+  min-height: 0;
+  flex: 1 0 auto;
+}

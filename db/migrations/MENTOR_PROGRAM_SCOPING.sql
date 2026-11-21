@@ -77,6 +77,12 @@ WITH evidence AS (
   FROM public.users s
   JOIN public.users m ON m.id = s.mentor_id
   WHERE UPPER(m.role) = 'MENTOR'
+    -- Never-students are not evidence. Blacklist, not whitelist: the signup
+    -- trigger stores the ROLE label ('OJT/Intern') as account_type, so a
+    -- whitelist would drop every real student it did not happen to list.
+    -- Full reasoning in db/migrations/PATCH_MENTOR_PROGRAM_BACKFILL_FIX.sql.
+    AND LOWER(TRANSLATE(COALESCE(s.account_type, ''), ' _-/', ''))
+        NOT IN ('admin', 'mentor', 'staff', 'training')
   GROUP BY 1, 2
 ),
 winner AS (
@@ -293,6 +299,11 @@ SELECT
 FROM public.users s
 JOIN public.users m ON m.id = s.mentor_id
 WHERE UPPER(m.role) = 'MENTOR'
+  -- Real students only. An 'admin' or legacy 'Training' row sitting on a
+  -- student role is reported by verification query 5, not here - otherwise
+  -- this list can never reach zero rows no matter how correct the scoping is.
+  AND LOWER(TRANSLATE(COALESCE(s.account_type, ''), ' _-/', ''))
+      NOT IN ('admin', 'mentor', 'staff', 'training')
   AND UPPER(COALESCE(m.mentor_program, 'OJT'))
       <> CASE WHEN UPPER(s.role) IN ('TRAINEE', 'STUDENT') THEN 'TRAINEE' ELSE 'OJT' END
 ORDER BY s.full_name;

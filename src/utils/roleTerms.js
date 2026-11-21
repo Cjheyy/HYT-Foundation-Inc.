@@ -115,3 +115,25 @@ export function isTraineeRole(role) {
 export function isAdminRole(role) {
   return normalizeRoleKey(role) === 'ADMIN';
 }
+
+/**
+ * One-line label for a mentor in an assignment dropdown.
+ *
+ * The name alone was ambiguous once the roster grew: two mentors can share a
+ * first name, and the admin picking one for an OJT posting has no way to tell
+ * which of them actually handles that department. Program and department are
+ * appended in that order because the program is the hard constraint (a Trainee
+ * mentor cannot take an OJT student) and the department is the hint that
+ * decides between two otherwise eligible mentors.
+ *
+ * Department is optional and simply omitted when unset, so a roster that has
+ * not been filled in yet reads exactly as it did before.
+ */
+export function describeMentorOption(user) {
+  const name = user?.fullName || user?.full_name || user?.email || 'Mentor';
+  const program = String(user?.mentorProgram ?? user?.mentor_program ?? '').trim();
+  const department = String(user?.department ?? '').trim();
+  return [name, program ? program.toUpperCase() : '', department]
+    .filter(Boolean)
+    .join(' · ');
+}

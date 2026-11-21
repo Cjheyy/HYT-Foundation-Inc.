@@ -2,7 +2,13 @@
   background: linear-gradient(180deg, var(--footer-ink) 0%, #111827 100%);
   color: white;
   padding: 80px 0 30px;
-  margin-top: 100px;
+  /* The 100px gap that used to be here was standing in for a layout that did
+     not exist: it added air above the footer on every page, and on a short page
+     it made the document taller than the window so the footer still floated.
+     `.public-shell` in index.css is a 100vh flex column now, and `flex: 1` on
+     the page row is what pushes the footer down. The 80px of padding above is
+     inside the dark band, so nothing touches the content either way. */
+  margin-top: 0;
   position: relative;
   overflow: hidden;
 }
@@ -302,7 +308,6 @@
 @media (max-width: 768px) {
   .public-footer {
     padding: 60px 0 30px;
-    margin-top: 60px;
   }
 
   .footer-content {

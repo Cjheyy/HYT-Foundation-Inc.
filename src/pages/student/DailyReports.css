@@ -380,6 +380,20 @@
   background: rgba(180, 35, 24, 0.10);
 }
 
+/* The two states a finished day can be in before it is signed off.
+   `is-pending` is "the 5 PM report is in, nobody has decided"; `is-returned`
+   is "the mentor asked for a correction". Both are amber/red rather than
+   green, so a day that merely looks complete is never mistaken for approved. */
+.report-day-flag.is-pending {
+  color: var(--warning-text);
+  background: rgba(180, 120, 10, 0.12);
+}
+
+.report-day-flag.is-returned {
+  color: var(--danger-text);
+  background: rgba(180, 35, 24, 0.12);
+}
+
 /* ---- review outcome: what the mentor did with the day -------------------- */
 
 /* The pill row. Kept as a flex container with wrap so "Approved" and
@@ -411,6 +425,14 @@
 .report-review-flag.is-returned {
   color: var(--danger-text);
   background: rgba(220, 38, 38, 0.10);
+}
+
+/* A day that was returned and has since been re-filed. It is back in the
+   mentor's queue, so it is neither "approved" nor "returned" any more - but
+   the feedback it was corrected against is still worth showing. */
+.report-review-flag.is-resubmitted {
+  color: var(--info-text);
+  background: rgba(2, 132, 199, 0.12);
 }
 
 .daily-reports-page .report-review-note {

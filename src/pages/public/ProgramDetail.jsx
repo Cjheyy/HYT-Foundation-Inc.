@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { Card } from '../../components/Card';
@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { Badge } from '../../components/Badge';
 import { formatDate } from '../../utils/helpers';
 import { isAdminRole } from '../../utils/roleTerms';
-import { isEventActive, applyToProgram, getEventSlotState } from '../../services/supabaseService';
+import { isEventActive, applyToProgram, getEventSlotState, getMentorName } from '../../services/supabaseService';
 import { DASHBOARD_DATA_CHANGED_EVENT } from '../../components/AdminDashboardMetrics';
 import { showToast } from '../../utils/notifications';
 import './Detail.css';
@@ -24,6 +24,7 @@ export function ProgramDetail() {
   const { programs, applications, currentUser } = state;
   const navigate = useNavigate();
   const [applying, setApplying] = useState(false);
+  const [mentorName, setMentorName] = useState('');
 
   /* Admins manage programmes, they do not enrol in them. The public detail
      route is not role-gated, so an admin account used to see the same
@@ -31,6 +32,22 @@ export function ProgramDetail() {
   const isAdmin = isAdminRole(currentUser?.role);
 
   const program = programs.find((p) => p.id === id);
+
+  // A Trainee Posting carries a mentor, and the applicant is placed under that
+  // mentor. Resolved by id rather than read off the programme row so the name
+  // survives an RLS policy that hides other users' profiles from a visitor.
+  const assignedMentorId = program?.mentorId || program?.mentor_id || '';
+  useEffect(() => {
+    let cancelled = false;
+    if (!assignedMentorId) {
+      setMentorName('');
+      return undefined;
+    }
+    getMentorName(assignedMentorId)
+      .then((name) => { if (!cancelled) setMentorName(name || ''); })
+      .catch(() => { if (!cancelled) setMentorName(''); });
+    return () => { cancelled = true; };
+  }, [assignedMentorId]);
 
   const slotState = useMemo(() => getEventSlotState(program || {}), [program]);
   const myApplication = useMemo(
@@ -188,7 +205,20 @@ export function ProgramDetail() {
                   <span className="info-label">Application Deadline</span>
                   <span className="info-value">{formatDate(program.applicationDeadline)}</span>
                 </div>
+                {mentorName && (
+                  <div className="info-item">
+                    <span className="info-label">Assigned Mentor</span>
+                    <span className="info-value">{mentorName}</span>
+                  </div>
+                )}
               </div>
+
+              {mentorName && (
+                <p className="detail-mentor-note">
+                  This programme places you under <strong>{mentorName}</strong>. The
+                  mentor is set by HYT Foundation and cannot be changed from this form.
+                </p>
+              )}
 
               <Button
                 onClick={handleApply}

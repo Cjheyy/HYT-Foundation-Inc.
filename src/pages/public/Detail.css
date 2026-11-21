@@ -158,3 +158,26 @@
     position: static;
   }
 }
+
+/* The assigned-mentor line on an OJT posting.
+   Sits between the details list and the Apply button, so it reads as context
+   for the decision rather than as another field to fill in.
+
+   Parent-prefixed on purpose: `index.css` carries
+   `.card :is(p, span, li, …) { color: var(--muted-text) }` at (0,1,1), so a
+   bare `.detail-mentor-note` would lose the colour to it and the note would
+   render grey-on-tint instead of in the info tone. */
+.detail-sidebar .detail-mentor-note {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--tint-cool);
+  border: 1px solid var(--border-info);
+  color: var(--info-text);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.detail-sidebar .detail-mentor-note strong {
+  font-weight: 700;
+}

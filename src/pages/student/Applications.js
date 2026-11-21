@@ -6,6 +6,7 @@ import { Badge } from '../../components/Badge';
 import { EmptyState } from '../../components/EmptyState';
 import { formatDate } from '../../utils/helpers';
 import { getApplicationsByStudent } from '../../services/applicationService';
+import { getMentorName } from '../../services/supabaseService';
 import {
   ALREADY_DONE_LABEL,
   ONGOING_LABEL,
@@ -133,13 +134,48 @@ export function StudentApplications() {
    */
   const renderWindow = (listing, isEvent) => formatListingSchedule(listing, { isEvent });
 
-  const renderInfoRows = ({ listing, experienceState, isEvent, showsHours }) => {
+  /**
+   * The mentor each application was filed under.
+   *
+   * The id is stored ON the application (a snapshot taken when the student
+   * applied), so this survives the posting being re-assigned later. Names are
+   * resolved once for every distinct id rather than per card, and a failed
+   * lookup simply leaves that card without a mentor line.
+   */
+  const mentorIds = useMemo(() => {
+    const ids = new Set();
+    myApplications.forEach((application) => {
+      const id = application.mentorId || application.mentor_id;
+      if (id) ids.add(id);
+    });
+    return [...ids];
+  }, [myApplications]);
+
+  const [mentorNames, setMentorNames] = useState({});
+
+  useEffect(() => {
+    let active = true;
+    if (mentorIds.length === 0) {
+      setMentorNames({});
+      return () => { active = false; };
+    }
+    Promise.all(mentorIds.map((id) => getMentorName(id).then((name) => [id, name])))
+      .then((pairs) => {
+        if (!active) return;
+        setMentorNames(Object.fromEntries(pairs.filter(([, name]) => Boolean(name))));
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [mentorIds]);
+
+  const renderInfoRows = ({ listing, experienceState, isEvent, showsHours, mentorName }) => {
     const schedule = renderWindow(listing, isEvent);
     const endDate = getListingEndDate(listing, { isEvent });
     const isDone = experienceState === ALREADY_DONE_LABEL;
 
     const rows = [];
     if (schedule) rows.push({ label: 'Schedule', value: schedule });
+    if (mentorName) rows.push({ label: 'Mentor', value: mentorName });
 
     if (showsHours) {
       rows.push({ label: 'Hours', value: `${hours.rendered} / ${hours.required}` });
@@ -174,6 +210,9 @@ export function StudentApplications() {
     // repeating the listing title in a second font size.
     const position = getListingPosition(listing);
     const summary = getListingSummary(listing);
+    // Only an OJT posting has a mentor, so an event or programme card stays
+    // exactly as it was.
+    const mentorName = mentorNames[application.mentorId || application.mentor_id || ''] || '';
 
     return (
       <Card key={application.id}>
@@ -200,7 +239,7 @@ export function StudentApplications() {
           </div>
         )}
 
-        {renderInfoRows({ listing, experienceState, isEvent, showsHours })}
+        {renderInfoRows({ listing, experienceState, isEvent, showsHours, mentorName })}
 
         {experienceState && (
           <div

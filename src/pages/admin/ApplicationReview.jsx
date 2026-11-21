@@ -11,6 +11,7 @@ import {
 import { Icon } from '../../components/icons';
 import { ListItemSkeleton } from '../../components/Skeleton';
 import { DASHBOARD_DATA_CHANGED_EVENT } from '../../components/AdminDashboardMetrics';
+import { assignStudentToMentor } from '../../services/mentorService';
 import { formatDate } from '../../utils/helpers';
 import { toast } from 'react-toastify';
 import './Admin.css';
@@ -86,7 +87,52 @@ export function ApplicationReview() {
     try {
       setActionLoading(true);
       await updateApplicationStatus(application.id, ['Approved', 'APPROVED', 'Accepted', 'ACCEPTED']);
-      toast.success('Application approved successfully.');
+
+      /**
+       * Approving a posting application is what actually places the student.
+       *
+       * Both posting kinds carry a mentor now - an OJT Posting through
+       * `opportunities.mentor_id` and a Trainee Posting through
+       * `programs.mentor_id` - the application snapshotted it at apply time,
+       * and this is the moment the two become a real assignment. Otherwise the
+       * student is approved but invisible to every mentor dashboard, which is
+       * exactly the gap the mentor programme scoping left behind.
+       *
+       * Only when the student has NO mentor yet: an existing assignment is a
+       * deliberate one, and silently overwriting it would move a student away
+       * from the mentor who has been reviewing their reports.
+       *
+       * The assignment RPC enforces the program guard, so a Trainee posting
+       * pointed at an OJT mentor is refused. That must not fail the approval -
+       * the decision stands and the admin is told what to fix.
+       */
+      const mentorId = application.mentorId || application.mentor_id;
+      const applicant = resolveApplicant(application);
+      const isPosting = application.type === 'opportunity'
+        || Boolean(application.opportunityId || application.opportunity_id)
+        || application.type === 'program'
+        || Boolean(application.programId || application.program_id);
+      const postingLabel = application.type === 'program'
+        || Boolean(application.programId || application.program_id)
+        ? 'Trainee Posting'
+        : 'OJT Posting';
+      let mentorNote = '';
+
+      if (isPosting && mentorId && applicant?.id && !applicant.mentorId) {
+        try {
+          await assignStudentToMentor(
+            applicant.id,
+            mentorId,
+            `Assigned from the ${postingLabel} on approval`
+          );
+          mentorNote = " The posting's mentor was assigned to the student.";
+        } catch (mentorError) {
+          console.error('[application] mentor auto-assign failed', mentorError);
+          mentorNote = ` The application was approved, but the mentor could not be assigned: ${mentorError.message}`;
+        }
+      }
+
+      toast.success(`Application approved successfully.${mentorNote}`);
       await loadApplications();
       await refreshData().catch(() => undefined);
       window.dispatchEvent(new Event(DASHBOARD_DATA_CHANGED_EVENT));
@@ -131,6 +177,19 @@ export function ApplicationReview() {
     return users.find((user) => user.id === userId) || null;
   };
 
+  /**
+   * The mentor this application was filed under.
+   *
+   * The id lives on the application, so an admin re-assigning the posting
+   * later does not rewrite what an existing applicant applied for. The name
+   * is read from the full user list an admin already has.
+   */
+  const resolveMentorName = (app) => {
+    const mentorId = app.mentorId || app.mentor_id;
+    if (!mentorId) return '';
+    return users.find((user) => user.id === mentorId)?.fullName || '';
+  };
+
   return (
     <div className="admin-page">
       <div className="page-header">
@@ -169,6 +228,7 @@ export function ApplicationReview() {
                     <div className="detail-row"><span className="detail-label">Listing</span><span className="detail-value">{resolveEventTitle(application)}</span></div>
                     <div className="detail-row"><span className="detail-label">Type</span><span className="detail-value">{application.type || (application.programId ? 'program' : 'opportunity')}</span></div>
                     <div className="detail-row"><span className="detail-label">Applied</span><span className="detail-value">{formatDate(application.appliedAt || application.createdAt)}</span></div>
+                    <div className="detail-row"><span className="detail-label">Mentor</span><span className="detail-value">{resolveMentorName(application) || 'Not assigned'}</span></div>
                     {application.notes && <div className="detail-row"><span className="detail-label">Notes</span><span className="detail-value">{application.notes}</span></div>}
                   </div>
                   {isPending && (

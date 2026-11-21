@@ -10,8 +10,9 @@ import { Textarea } from '../../components/Textarea';
 import { Select } from '../../components/Select';
 import { DateField } from '../../components/DateField';
 import { Icon } from '../../components/icons';
-import { createProgram, cleanupExpiredEvents, isEventActive, getEventSlotState } from '../../services/supabaseService';
+import { createProgram, cleanupExpiredEvents, isEventActive, getEventSlotState, updateProgram, backfillProgramApplicationMentors } from '../../services/supabaseService';
 import { PROGRAM_CATEGORIES, PROGRAM_SLOT_OPTIONS, formatScheduleRange } from '../../utils/helpers';
+import { isMentorRole, describeMentorOption } from '../../utils/roleTerms';
 import { todayIso } from '../../utils/dateParts';
 import { DA_UNITS } from '../../data/dreamAcademy';
 import { showToast } from '../../utils/notifications';
@@ -46,21 +47,53 @@ const emptyForm = {
   scheduleStart: '',
   scheduleEnd: '',
   location: '',
-  totalSlots: '20',
+  totalSlots: '10',
   applicationDeadline: '',
-  status: 'Draft'
+  status: 'Draft',
+  mentorId: ''
 };
 
 const SLOT_OPTIONS = PROGRAM_SLOT_OPTIONS.map((value) => ({ value: String(value), label: `${value} slots` }));
 
 export function AdminPrograms() {
   const { state, dispatch, refreshData } = useApp();
-  const { programs, opportunities } = state;
+  const { programs, opportunities, users } = state;
   const [searchParams] = useSearchParams();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+
+  // Per-card mentor state, mirroring OJT Postings: an assigned mentor is a
+  // settled chip, not a dropdown that has to keep re-reading its own value.
+  const [savingMentor, setSavingMentor] = useState('');
+  const [editingMentor, setEditingMentor] = useState('');
+
+  /**
+   * The mentors a Trainee Posting can be assigned to.
+   *
+   * Same source and same narrowing as the OJT side: real `users` rows with role
+   * MENTOR that are not explicitly deactivated. A mentor whose `is_active` was
+   * never set counts as available, because most rows predate the flag.
+   */
+  const mentorOptions = useMemo(
+    () => (users || [])
+      .filter((user) => isMentorRole(user.role) && user.isActive !== false)
+      .map((user) => ({
+        value: user.id,
+        label: describeMentorOption(user)
+      }))
+      .sort((left, right) => left.label.localeCompare(right.label)),
+    [users]
+  );
+
+  const mentorNameOf = useMemo(() => {
+    const map = new Map();
+    (users || []).forEach((user) => {
+      map.set(user.id, user.fullName || user.full_name || user.email || 'Mentor');
+    });
+    return map;
+  }, [users]);
 
   useEffect(() => {
     cleanupExpiredEvents().catch(() => undefined);
@@ -124,6 +157,45 @@ export function AdminPrograms() {
     setErrors({});
   };
 
+  /**
+   * Assign or clear the mentor on an existing Trainee Posting.
+   *
+   * Applications already filed against this programme carry NULL, because the
+   * mentor is snapshotted at apply time and there was nothing to snapshot. The
+   * backfill closes that gap for those rows only - `is('mentor_id', null)`
+   * means an application that already records a mentor is never rewritten, so
+   * re-assigning a posting cannot move an applicant away from the mentor who
+   * has been reviewing their work.
+   */
+  const assignMentor = async (program, mentorId) => {
+    setSavingMentor(program.id);
+    try {
+      const updated = await updateProgram(program.id, { mentorId: mentorId || null });
+      dispatch({ type: 'UPDATE_PROGRAM', payload: { ...program, ...updated } });
+
+      const filled = mentorId
+        ? await backfillProgramApplicationMentors(program.id, mentorId)
+        : 0;
+
+      // Collapse to the settled chip only once the write is known to have
+      // landed; a failure leaves the picker open on the value being worked on.
+      setEditingMentor('');
+
+      showToast(
+        mentorId
+          ? `Mentor assigned to this programme${filled > 0 ? ` and to ${filled} existing application${filled === 1 ? '' : 's'}` : ''}.`
+          : 'Mentor cleared from this programme.',
+        'success'
+      );
+      window.dispatchEvent(new Event(DASHBOARD_DATA_CHANGED_EVENT));
+    } catch (error) {
+      console.error('Assign programme mentor error:', error);
+      showToast(error.message || 'The mentor could not be saved.', 'error');
+    } finally {
+      setSavingMentor('');
+    }
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     const nextErrors = validate();
@@ -150,7 +222,8 @@ export function AdminPrograms() {
         totalSlots: total,
         availableSlots: total,
         applicationDeadline: formData.applicationDeadline,
-        status: formData.status
+        status: formData.status,
+        mentorId: formData.mentorId || null
       });
       dispatch({ type: 'ADD_PROGRAM', payload: saved });
       showToast('Program created.', 'success');
@@ -183,7 +256,7 @@ export function AdminPrograms() {
           const slots = getEventSlotState(program);
           return (
             <Card key={program.id}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px' }}>
                 <div>
                   <h3 style={{ fontSize: '18px', fontWeight: '600' }}>{program.title}</h3>
                   <p className="no-data" style={{ marginTop: '8px' }}>{(program.description || '').substring(0, 120)}{program.description?.length > 120 ? '...' : ''}</p>
@@ -192,6 +265,63 @@ export function AdminPrograms() {
                     <span><span className="meta-icon-svg"><Icon name="pin" size={15} /></span>{program.location || '--'}</span>
                     <span><span className="meta-icon-svg"><Icon name="users" size={15} /></span>{slots.available} of {slots.total} slots remaining</span>
                     <span><span className="meta-icon-svg"><Icon name="clock" size={15} /></span>{program.applicationDeadline || 'No deadline'}</span>
+                  </div>
+
+                  {/* Mentor for this Trainee Posting. Once set it is a settled
+                      chip with a Change action, not a select that could snap
+                      back to "Not assigned" without anyone noticing. */}
+                  <div className="posting-mentor-row">
+                    <span className="posting-mentor-label">Assigned mentor</span>
+                    {program.mentorId && editingMentor !== program.id ? (
+                      <>
+                        <span className="posting-mentor-chip">
+                          <Icon name="user" size={14} />
+                          {mentorNameOf.get(program.mentorId) || 'Mentor'}
+                        </span>
+                        <button
+                          type="button"
+                          className="posting-mentor-change"
+                          onClick={() => setEditingMentor(program.id)}
+                          disabled={savingMentor === program.id}
+                        >
+                          Change
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <select
+                          id={`program-mentor-${program.id}`}
+                          className="form-select posting-mentor-select"
+                          value={program.mentorId || ''}
+                          disabled={savingMentor === program.id || mentorOptions.length === 0}
+                          onChange={(event) => assignMentor(program, event.target.value)}
+                          aria-label={`Mentor for ${program.title}`}
+                        >
+                          <option value="">Not assigned</option>
+                          {mentorOptions.map((option) => (
+                            <option key={option.value} value={option.value}>{option.label}</option>
+                          ))}
+                        </select>
+                        {program.mentorId && (
+                          <button
+                            type="button"
+                            className="posting-mentor-change"
+                            onClick={() => setEditingMentor('')}
+                            disabled={savingMentor === program.id}
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {savingMentor === program.id && (
+                      <span className="posting-mentor-saving">Saving…</span>
+                    )}
+                    {mentorOptions.length === 0 && (
+                      <span className="posting-mentor-saving">
+                        No mentor accounts yet - create one under Mentors.
+                      </span>
+                    )}
                   </div>
                 </div>
                 <Badge status={program.status}>{isEventActive(program) ? program.status : 'Expired'}</Badge>
@@ -252,6 +382,16 @@ export function AdminPrograms() {
           <Input label="Location" name="location" value={formData.location} onChange={handleChange} error={errors.location} required />
           <Select label="Total Slots" name="totalSlots" value={formData.totalSlots} onChange={handleChange} error={errors.totalSlots} options={SLOT_OPTIONS} placeholder="Select total slots" help="Available slots start equal to total slots and decrement automatically on each application." required />
           <DateField label="Application Deadline" name="applicationDeadline" value={formData.applicationDeadline} onChange={handleChange} error={errors.applicationDeadline} min={todayIso()} required />
+          <Select
+            label="Assigned Mentor"
+            name="mentorId"
+            value={formData.mentorId}
+            onChange={handleChange}
+            options={mentorOptions}
+            placeholder={mentorOptions.length ? 'Select a mentor (optional)' : 'No mentor accounts yet'}
+            disabled={mentorOptions.length === 0}
+            help="Optional at creation - it can be set later from the programme card. The mentor is copied onto every application filed against this programme."
+          />
           <Select label="Status" name="status" value={formData.status} onChange={handleChange} options={['Draft', 'Published']} />
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
             <Button type="button" variant="outline" onClick={() => closeModal()} disabled={saving}>Cancel</Button>

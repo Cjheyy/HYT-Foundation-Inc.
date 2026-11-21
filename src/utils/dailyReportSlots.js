@@ -210,6 +210,13 @@ export function reviewStateOf(row) {
   if (status === 'REJECTED' || status === 'RETURNED') {
     return { tone: 'returned', label: 'Returned', note };
   }
+  // A day that was returned and has since been re-filed goes back to PENDING,
+  // but the mentor's note is still in the row. Reporting that as "nothing yet"
+  // would hide the very feedback the student corrected against, so a pending
+  // row that carries a note reads as resubmitted.
+  if (note && ['PENDING', 'PENDING_APPROVAL', 'SUBMITTED', 'UNDER_REVIEW'].includes(status)) {
+    return { tone: 'resubmitted', label: 'Resubmitted', note };
+  }
   return null;
 }
 

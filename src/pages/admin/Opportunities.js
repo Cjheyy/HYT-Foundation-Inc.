@@ -10,8 +10,9 @@ import { Textarea } from '../../components/Textarea';
 import { Select } from '../../components/Select';
 import { DateField } from '../../components/DateField';
 import { Icon } from '../../components/icons';
-import { createOpportunity, cleanupExpiredEvents, isEventActive, getEventSlotState } from '../../services/supabaseService';
+import { createOpportunity, cleanupExpiredEvents, isEventActive, getEventSlotState, updateOpportunity, backfillApplicationMentors } from '../../services/supabaseService';
 import { PROGRAM_SLOT_OPTIONS, formatScheduleRange } from '../../utils/helpers';
+import { isMentorRole, describeMentorOption } from '../../utils/roleTerms';
 import { todayIso } from '../../utils/dateParts';
 import { PARTNER_ORGANIZATIONS } from '../../data/partnerOrganizations';
 import { showToast } from '../../utils/notifications';
@@ -29,8 +30,12 @@ const emptyForm = {
   scheduleStart: '',
   scheduleEnd: '',
   requiredHours: '',
-  totalSlots: '20',
+  totalSlots: '10',
   applicationDeadline: '',
+  // The mentor this posting hands its trainees to. Optional on purpose: a
+  // posting can be published before the mentor is settled, and the applicant
+  // simply sees "not assigned yet" until one is picked.
+  mentorId: '',
   status: 'Draft'
 };
 
@@ -39,16 +44,48 @@ const ORGANIZATION_OPTIONS = PARTNER_ORGANIZATIONS.map((partner) => partner.name
 
 export function AdminOpportunities() {
   const { state, dispatch, refreshData } = useApp();
-  const { opportunities } = state;
+  const { opportunities, users } = state;
   const [searchParams] = useSearchParams();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [savingMentor, setSavingMentor] = useState('');
+  // Which posting's mentor is currently being re-picked. A posting that already
+  // has a mentor shows it as a settled fact, not as an open dropdown - the
+  // control only appears when the admin asks to change it.
+  const [editingMentor, setEditingMentor] = useState('');
 
   useEffect(() => {
     cleanupExpiredEvents().catch(() => undefined);
   }, []);
+
+  /**
+   * The mentors a posting can be assigned to.
+   *
+   * Sourced from the real `users` rows - there is no separate mentor registry
+   * to keep in step - and narrowed to accounts that are actually usable:
+   * role MENTOR, and not explicitly deactivated. A mentor whose `is_active`
+   * was never set is treated as available, because most rows predate the flag.
+   */
+  const mentorOptions = useMemo(
+    () => (users || [])
+      .filter((user) => isMentorRole(user.role) && user.isActive !== false)
+      .map((user) => ({
+        value: user.id,
+        label: describeMentorOption(user)
+      }))
+      .sort((left, right) => left.label.localeCompare(right.label)),
+    [users]
+  );
+
+  const mentorNameOf = useMemo(() => {
+    const map = new Map();
+    (users || []).forEach((user) => {
+      map.set(user.id, user.fullName || user.full_name || user.email || 'Mentor');
+    });
+    return map;
+  }, [users]);
 
   const visibleOpportunities = useMemo(() => {
     if (searchParams.get('status') === 'active') return opportunities.filter((item) => isEventActive(item));
@@ -118,6 +155,7 @@ export function AdminOpportunities() {
         totalSlots: total,
         availableSlots: total,
         applicationDeadline: formData.applicationDeadline,
+        mentorId: formData.mentorId || null,
         status: formData.status
       });
       dispatch({ type: 'ADD_OPPORTUNITY', payload: saved });
@@ -130,6 +168,50 @@ export function AdminOpportunities() {
       showToast(error.message || 'Failed to save opportunity.', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  /**
+   * Re-assign the mentor on an existing posting.
+   *
+   * Saved on its own rather than through a full edit form: a posting is often
+   * published before its mentor is settled, and making the admin re-submit
+   * every field to change one is how that field ends up stale.
+   *
+   * Applications already filed keep the mentor they were made against - each
+   * application row carries its own snapshot, so re-assigning a posting never
+   * rewrites the record of who an existing applicant was placed with.
+   */
+  const assignMentor = async (opportunity, mentorId) => {
+    setSavingMentor(opportunity.id);
+    try {
+      const updated = await updateOpportunity(opportunity.id, { mentorId: mentorId || null });
+      dispatch({ type: 'UPDATE_OPPORTUNITY', payload: { ...opportunity, ...updated } });
+
+      // Applications filed before this posting had a mentor carry NULL, and
+      // the snapshot rule means nothing fills them in later. This closes that
+      // gap without touching any application that already records a mentor.
+      const filled = mentorId
+        ? await backfillApplicationMentors(opportunity.id, mentorId)
+        : 0;
+
+      // Collapse back to the settled state only once the write is known to
+      // have landed. A failure keeps the picker open so the value on screen is
+      // still the one being worked on.
+      setEditingMentor('');
+
+      showToast(
+        mentorId
+          ? `Mentor assigned to this posting${filled > 0 ? ` and to ${filled} existing application${filled === 1 ? '' : 's'}` : ''}.`
+          : 'Mentor cleared from this posting.',
+        'success'
+      );
+      window.dispatchEvent(new Event(DASHBOARD_DATA_CHANGED_EVENT));
+    } catch (error) {
+      console.error('Assign mentor error:', error);
+      showToast(error.message || 'The mentor could not be saved.', 'error');
+    } finally {
+      setSavingMentor('');
     }
   };
 
@@ -160,6 +242,67 @@ export function AdminOpportunities() {
                     <span><span className="meta-icon-svg"><Icon name="pin" size={15} /></span>{opportunity.location || '--'}</span>
                     <span><span className="meta-icon-svg"><Icon name="users" size={15} /></span>{slots.available} of {slots.total} slots remaining</span>
                     <span><span className="meta-icon-svg"><Icon name="clock" size={15} /></span>{opportunity.duration || opportunity.schedule || '--'}</span>
+                  </div>
+
+                  {/* One mentor per posting, and once it is set that is a fact
+                      about the posting rather than a control to look at. The
+                      picker is replaced by the assignment itself plus a Change
+                      action, so a card can never read "Not assigned" while it
+                      silently holds a mentor. */}
+                  <div className="posting-mentor-row">
+                    <span className="posting-mentor-label">Assigned mentor</span>
+
+                    {opportunity.mentorId && editingMentor !== opportunity.id ? (
+                      <>
+                        <span className="posting-mentor-chip">
+                          <Icon name="user" size={14} />
+                          {mentorNameOf.get(opportunity.mentorId) || 'Mentor'}
+                        </span>
+                        <button
+                          type="button"
+                          className="posting-mentor-change"
+                          onClick={() => setEditingMentor(opportunity.id)}
+                          disabled={savingMentor === opportunity.id}
+                        >
+                          Change
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <select
+                          id={`posting-mentor-${opportunity.id}`}
+                          className="form-select posting-mentor-select"
+                          value={opportunity.mentorId || ''}
+                          disabled={savingMentor === opportunity.id || mentorOptions.length === 0}
+                          aria-label={`Assigned mentor for ${opportunity.title}`}
+                          onChange={(event) => assignMentor(opportunity, event.target.value)}
+                        >
+                          <option value="">Not assigned</option>
+                          {mentorOptions.map((option) => (
+                            <option key={option.value} value={option.value}>{option.label}</option>
+                          ))}
+                        </select>
+                        {opportunity.mentorId && (
+                          <button
+                            type="button"
+                            className="posting-mentor-change"
+                            onClick={() => setEditingMentor('')}
+                            disabled={savingMentor === opportunity.id}
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </>
+                    )}
+
+                    {savingMentor === opportunity.id && (
+                      <span className="posting-mentor-saving">Saving…</span>
+                    )}
+                    {mentorOptions.length === 0 && (
+                      <span className="posting-mentor-saving">
+                        No mentor accounts yet - add one under Mentors.
+                      </span>
+                    )}
                   </div>
                 </div>
                 <Badge status={opportunity.status}>{isEventActive(opportunity) ? opportunity.status : 'Expired'}</Badge>
@@ -200,6 +343,16 @@ export function AdminOpportunities() {
           <Input label="Required Hours (optional)" type="number" name="requiredHours" value={formData.requiredHours} onChange={handleChange} error={errors.requiredHours} min="0" />
           <Select label="Total Slots" name="totalSlots" value={formData.totalSlots} onChange={handleChange} error={errors.totalSlots} options={SLOT_OPTIONS} placeholder="Select total slots" help="Available slots start equal to total slots and decrement automatically on each application." required />
           <DateField label="Application Deadline" name="applicationDeadline" value={formData.applicationDeadline} onChange={handleChange} error={errors.applicationDeadline} min={todayIso()} required />
+          <Select
+            label="Assigned Mentor"
+            name="mentorId"
+            value={formData.mentorId}
+            onChange={handleChange}
+            options={mentorOptions}
+            placeholder={mentorOptions.length ? 'Select a mentor' : 'No mentor accounts yet'}
+            disabled={mentorOptions.length === 0}
+            help="The applicant sees this mentor on the posting and in the application form. It can be changed later from the posting card."
+          />
           <Select label="Status" name="status" value={formData.status} onChange={handleChange} options={['Draft', 'Published']} />
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
             <Button type="button" variant="outline" onClick={() => closeModal()} disabled={saving}>Cancel</Button>

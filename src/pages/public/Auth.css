@@ -294,6 +294,36 @@
   border: 1px solid var(--warning-border);
 }
 
+/* Neutral confirmation ("a link is on its way"). The warning surface is
+   reserved for something the user has to fix; this is not that. */
+.alert-info {
+  background-color: var(--tint-cool);
+  color: var(--info-text);
+  border: 1px solid var(--border-info);
+}
+
+/* Resend control sitting inside the unverified-email alert. */
+.auth-resend {
+  margin-top: 12px;
+}
+
+/* "Sign out instead" on the forced password-change screen. `.auth-link`
+   already resets the button chrome; this only makes it full width. */
+.auth-link-button {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+
+/* Quiet explanatory line under a primary action. */
+.auth-hint {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted-text);
+  text-align: center;
+}
+
 .form-footer {
   display: flex;
   justify-content: flex-end;

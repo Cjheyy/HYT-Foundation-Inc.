@@ -1,0 +1,6 @@
+tree e4495a7f26e8f8567fc66801f9ab72f92984a179
+parent 18b78ab9d779cb0f3979cf4870096f4617192940
+author Christian Mabbayad <mabbayad.christianjay.gazzingan@gmail.com> 1794158372 +0800
+committer Christian Mabbayad <mabbayad.christianjay.gazzingan@gmail.com> 1794158372 +0800
+
+Stop tracking .env - credentials stay out of the repo

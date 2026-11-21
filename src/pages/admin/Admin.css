@@ -85,6 +85,93 @@
   flex-shrink: 0;
 }
 
+/* Mentor assignment on a posting card.
+   A label + select on one line that wraps to two on a narrow card, so the
+   control never pushes the badge off the card head. */
+.posting-mentor-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.posting-mentor-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted-text);
+  letter-spacing: 0.01em;
+}
+
+.posting-mentor-select {
+  flex: 1 1 220px;
+  min-width: 180px;
+  max-width: 340px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+.posting-mentor-saving {
+  font-size: 13px;
+  color: var(--muted-text);
+}
+
+/* The settled state: a posting that already has a mentor shows who, not a
+   dropdown. Parent-prefixed because `.card :is(span)` in index.css out-ranks a
+   single-class rule on a span inside a card. */
+.posting-mentor-row .posting-mentor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--tint-cool);
+  border: 1px solid var(--border-info);
+  color: var(--info-text);
+  font-size: 14px;
+  font-weight: 600;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.posting-mentor-row .posting-mentor-chip svg {
+  flex-shrink: 0;
+}
+
+.posting-mentor-change {
+  background: none;
+  border: none;
+  padding: 4px 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--link-text);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.posting-mentor-change:hover:not(:disabled) {
+  color: var(--accent-text);
+}
+
+.posting-mentor-change:disabled {
+  color: var(--muted-text);
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+@media (max-width: 560px) {
+  .posting-mentor-row {
+    align-items: stretch;
+  }
+
+  .posting-mentor-select {
+    max-width: none;
+  }
+}
+
 /* Stats Grid */
 .admin-grid-stats {
   display: grid;

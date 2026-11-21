@@ -214,16 +214,103 @@
   color: var(--muted-text);
 }
 
+/* In the mentor roster the label is the second line of a two-line cell (name
+   over email), not a continuation of the name. `inline-block` let it sit on the
+   same baseline as the link with no space between them, so "Carlo Reyes" and
+   "mentor@..." rendered as a single unreadable token. */
+.mentor-table .mentor-progress-label {
+  display: block;
+  margin-top: 2px;
+}
+
 .mentor-muted {
   margin: 0;
   font-size: 14px;
   color: var(--muted-text);
 }
 
+/* An absent department is not an error - it is a gap the admin should close.
+   Muted and italic rather than red, so a fresh roster does not look broken. */
+.mentor-missing {
+  color: var(--muted-text);
+  font-style: italic;
+}
+
 .mentor-row-actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* Department / specialization / expertise on the mentor roster.
+   Kept as plain chips rather than another table column: the roster already
+   carries nine, and a tenth pushes the action buttons off a 1280px screen. */
+.mentor-expertise-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.mentor-expertise-chip {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1px solid var(--border-info);
+  border-radius: 999px;
+  background: var(--tint-cool);
+  color: var(--info-text);
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* Two classes, not one: index.css paints every `span` inside a `.card` with
+   `--muted-text` at (0,1,1), which beats a bare `.mentor-expertise-chip`
+   (0,1,0) and would wash the chip label out against its own tint. */
+.card .mentor-expertise-chip {
+  color: var(--info-text);
+}
+
+/* The overflow count, deliberately quieter than a real chip. */
+.mentor-expertise-chip.is-more {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted-text);
+}
+
+.card .mentor-expertise-chip.is-more {
+  color: var(--muted-text);
+}
+
+/* Department / major / expertise on the mentor detail page. A definition list
+   rather than a table: three short fields with no shared column widths. */
+.mentor-profile-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 18px 24px;
+  margin: 0;
+}
+
+.mentor-profile-facts > div {
+  min-width: 0;
+}
+
+.mentor-profile-facts dt {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-text);
+}
+
+/* Same specificity reason as the chip above: `dd` is in index.css's muted
+   list, so the value needs a two-class selector to stay readable. */
+.card .mentor-profile-facts dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--dark-text);
+  overflow-wrap: anywhere;
 }
 
 /* Tab strip for the student detail records. */
@@ -269,11 +356,23 @@
   color: var(--accent-text);
 }
 
+/* Filter row.
+   Was a 2fr/1fr/1fr grid, which stretched "Refresh" across a third of the panel
+   and left an empty third column on every queue that passes no extra control.
+   Flex lets the search field take the slack and keeps every button at its own
+   width, so the row reads as one control plus two actions instead of three
+   equal blocks. */
 .mentor-filters {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  display: flex;
+  align-items: center;
   gap: 12px;
   margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.mentor-filters .form-input {
+  flex: 1 1 260px;
+  min-width: 0;
 }
 
 /* Optional third-slot control (e.g. the OJT Posts "only mine" toggle). */
@@ -357,7 +456,8 @@
 }
 
 @media (max-width: 768px) {
-  .mentor-filters { grid-template-columns: 1fr; }
+  /* `.mentor-filters` is a wrapping flex row now, so it needs no column rule -
+     the search field drops to its own line and the buttons follow it. */
   .mentor-panel { padding: 16px; }
   .mentor-facts { grid-template-columns: 1fr; }
 }
@@ -390,4 +490,201 @@
 .mentor-program-select:disabled {
   opacity: 0.6;
   cursor: progress;
+}
+
+/* ---------------------------------------------------------------------------
+   Daily Reports - consolidated day review
+   ---------------------------------------------------------------------------
+   The mentor decides on a DAY, so the view has to show the three reporting
+   slots side by side. Three columns on a wide dialog, stacked on a narrow one;
+   a missed slot keeps its place so a gap is visible rather than absent.
+   --------------------------------------------------------------------------- */
+
+.mentor-student-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mentor-table .mentor-student-name {
+  font-weight: 600;
+  color: var(--dark-text);
+}
+
+.mentor-table .mentor-student-meta {
+  font-size: 12px;
+  color: var(--muted-text);
+}
+
+.mentor-table .mentor-slot-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--dark-text);
+}
+
+.mentor-table .mentor-slot-count.is-missed {
+  color: var(--danger-text);
+}
+
+.mentor-day-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.mentor-day-cell {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--surface-sunken);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mentor-day-cell.is-missed {
+  border-color: var(--danger-border);
+  background: var(--danger-surface);
+}
+
+.mentor-day-cell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mentor-day-cell-head strong {
+  font-size: 14px;
+  color: var(--dark-text);
+}
+
+.mentor-day-tag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted-text);
+  border: 1px solid var(--border);
+}
+
+.mentor-day-tag.is-submitted {
+  color: var(--success-text);
+  border-color: var(--success-text);
+}
+
+.mentor-day-tag.is-missed {
+  color: var(--danger-text);
+  border-color: var(--danger-border);
+}
+
+.mentor-day-tag.is-open {
+  color: var(--warning-text);
+  border-color: var(--warning-text);
+}
+
+.mentor-day-line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--dark-text);
+}
+
+.mentor-day-line p {
+  margin: 2px 0 0;
+  color: var(--dark-text);
+}
+
+.mentor-day-field {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-text);
+}
+
+/* The dialog header block: student, date, filed count, status. */
+.mentor-report-review-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mentor-report-review-meta > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mentor-report-review-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-text);
+  font-weight: 600;
+}
+
+.mentor-report-review-meta strong {
+  font-size: 14px;
+  color: var(--dark-text);
+}
+
+.mentor-report-review-note {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--tint-warm);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--dark-text);
+}
+
+.mentor-report-review-warning {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--danger-surface);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.mentor-report-review-decided {
+  margin: 18px 0 0;
+  font-size: 13px;
+  color: var(--muted-text);
+}
+
+.mentor-report-review-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .mentor-day-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .mentor-report-review-actions {
+    flex-direction: column-reverse;
+  }
+
+  .mentor-report-review-actions > * {
+    width: 100%;
+  }
 }

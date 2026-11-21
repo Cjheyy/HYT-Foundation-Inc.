@@ -10,6 +10,7 @@ import {
   getMentorStudent,
   listMentorStudents,
   mentorProgramOf,
+  normaliseExpertise,
   studentProgress,
   studentStage
 } from '../../services/mentorService';
@@ -93,6 +94,10 @@ export function MentorDetail() {
     );
   }
 
+  // `expertise` is a text[] in Postgres but a plain string while an admin is
+  // still typing it, so normalise rather than assume the array shape.
+  const expertise = normaliseExpertise(mentor.expertise);
+
   return (
     <div className="mentor-page">
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
@@ -112,6 +117,41 @@ export function MentorDetail() {
         </div>
         <Link to="/admin/mentors" className="mentor-panel-link">Back to mentors</Link>
       </div>
+
+      <Card className="mentor-panel">
+        <div className="mentor-panel-header">
+          <h2 className="mentor-panel-title">Profile</h2>
+          <span className="mentor-progress-label">Set from the Mentors list</span>
+        </div>
+        <dl className="mentor-profile-facts">
+          <div>
+            <dt>Department handled</dt>
+            <dd>
+              {mentor.department || <span className="mentor-missing">Not set</span>}
+            </dd>
+          </div>
+          <div>
+            <dt>Major / specialization</dt>
+            <dd>
+              {mentor.specialization || <span className="mentor-missing">Not set</span>}
+            </dd>
+          </div>
+          <div>
+            <dt>Expertise</dt>
+            <dd>
+              {expertise.length === 0 ? (
+                <span className="mentor-missing">Not set</span>
+              ) : (
+                <span className="mentor-expertise-chips">
+                  {expertise.map((item) => (
+                    <span className="mentor-expertise-chip" key={item}>{item}</span>
+                  ))}
+                </span>
+              )}
+            </dd>
+          </div>
+        </dl>
+      </Card>
 
       <div className="mentor-metrics">
         <Card className="metric-card mentor-metric mentor-metric--info">

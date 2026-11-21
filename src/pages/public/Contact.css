@@ -2,80 +2,289 @@
   min-height: 100vh;
 }
 
-.contact-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 40px;
-  align-items: start;
-}
-
-.contact-info {
-  position: sticky;
-  top: 100px;
-}
-
-.section-text {
-  font-size: 16px;
-  color: var(--muted-text);
-  line-height: 1.8;
-  margin-bottom: 32px;
-}
-
-.contact-details {
-  display: grid;
-  gap: 16px;
-}
-
-.contact-detail-card {
+/* --- The folder stage --------------------------------------------------- */
+/* Everything is centred and the column is deliberately narrow. The folder is
+   the only control on the page now, and a full-width paragraph beside it would
+   pull the eye away from the one thing there is to press. */
+.contact-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
-  padding: 20px;
+  max-width: 640px;
+  margin: 0 auto;
 }
 
-.detail-icon {
-  font-size: 32px;
+.contact-stage-title {
   margin-bottom: 12px;
 }
 
-.detail-title {
+.contact-stage-text {
   font-size: 16px;
-  font-weight: 600;
-  color: var(--dark-text);
-  margin-bottom: 6px;
+  color: var(--muted-text);
+  line-height: 1.8;
+  margin: 0;
+  max-width: 46ch;
 }
 
-.detail-text {
-  font-size: 14px;
+.contact-stage-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 20px 0 0;
+  font-size: 13px;
   color: var(--muted-text);
 }
 
-.contact-form-card {
-  padding: 32px;
-  margin-top: 78px;
+/* The same open/closed signal as the dialog, in miniature. Without it the line
+   under the folder reads as static copy and nobody looks for the hours. */
+.contact-stage-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted-text);
 }
 
-.form-title {
-  font-size: 22px;
+.contact-stage-dot.is-open {
+  background: var(--teal);
+}
+
+/* The pills are absolutely positioned ABOVE the folder (negative y), so the
+   stage has to reserve that air. Without the padding they rise into the
+   paragraph above and read as an overflow bug rather than a lift. `overflow`
+   is left visible on purpose: any ancestor that clips here decapitates the
+   cloud. */
+.contact-folder-stage {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 132px 0 44px;
+  overflow: visible;
+}
+
+.contact-folder-stage .folder-float {
+  flex: 0 0 auto;
+}
+
+/* --- Dialogs ------------------------------------------------------------ */
+/* One shared shell for all five options so they read as one control with five
+   faces rather than five unrelated screens. */
+.contact-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.contact-dialog-lead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--muted-text);
+}
+
+/* The address / number itself is the point of the dialog, so it is the largest
+   thing in it. `overflow-wrap` because an email address has no spaces to break
+   on and would otherwise push the dialog wider than the viewport. */
+.contact-dialog-value {
+  padding: 16px 18px;
+  border: 1px solid var(--border-info);
+  border-radius: 12px;
+  background: var(--tint-cool);
+  color: var(--info-text);
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.contact-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.contact-dialog-link {
+  color: var(--info-text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.contact-dialog-link:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.contact-dialog-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted-text);
+}
+
+/* Two offices, stacked. A grid of cards would imply they are alternatives of
+   equal weight, which they are - but stacking keeps the addresses readable on
+   a phone. */
+.contact-office-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contact-office {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-sunken);
+}
+
+.contact-office-name {
+  font-size: 15px;
   font-weight: 600;
   color: var(--dark-text);
-  margin-bottom: 24px;
 }
 
+.contact-office-address {
+  font-size: 13px;
+  color: var(--muted-text);
+}
+
+/* --- Live open / closed status ----------------------------------------- */
+.contact-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-sunken);
+}
+
+.contact-status.is-open {
+  border-color: var(--border-info);
+  background: var(--tint-cool);
+}
+
+.contact-status-dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--muted-text);
+}
+
+/* The pulse is the only motion here, and it stops for anyone who asked for
+   less. It is a dot at 10px, so nothing is lost when it is static. */
+.contact-status.is-open .contact-status-dot {
+  background: var(--teal);
+  animation: contact-status-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes contact-status-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(39, 158, 182, 0.45); }
+  50% { box-shadow: 0 0 0 5px rgba(39, 158, 182, 0); }
+}
+
+.contact-status-headline {
+  display: block;
+  font-size: 15px;
+  color: var(--dark-text);
+}
+
+.contact-status-detail {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted-text);
+}
+
+.contact-hours-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.contact-hours-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.contact-hours-list > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.contact-hours-list dt {
+  margin: 0;
+  font-size: 14px;
+  color: var(--dark-text);
+}
+
+.contact-hours-list dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted-text);
+  text-align: right;
+}
+
+/* --- Form inside the dialog -------------------------------------------- */
 .contact-form {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
+/* The dialog already spaces its children, so the embedded form tightens up. */
+.contact-form--embedded {
+  gap: 16px;
+}
+
+/* --- Responsive -------------------------------------------------------- */
 @media (max-width: 768px) {
-  .contact-grid {
-    grid-template-columns: 1fr;
+  /* Less lift to reserve once the folder itself is smaller. */
+  .contact-folder-stage {
+    padding: 112px 0 32px;
+  }
+}
+
+@media (max-width: 480px) {
+  .contact-folder-stage {
+    padding: 96px 0 24px;
   }
 
-  .contact-info {
-    position: static;
+  .contact-dialog-value {
+    font-size: 15px;
+    padding: 14px 16px;
   }
 
-  .contact-form-card {
-    padding: 24px;
+  .contact-dialog-actions {
+    gap: 10px;
+  }
+
+  .contact-hours-list > div {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .contact-hours-list dd {
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contact-status.is-open .contact-status-dot {
+    animation: none;
   }
 }

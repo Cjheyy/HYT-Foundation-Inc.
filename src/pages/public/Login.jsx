@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { login } from '../../services/authService';
+import { login, resendVerificationEmail } from '../../services/authService';
 import { normalizeRole } from '../../services/supabaseService';
 import { describeAuthError } from '../../utils/password';
 import { Input } from '../../components/Input';
@@ -37,6 +37,12 @@ export function Login() {
   });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  // Set when Supabase refuses the sign-in because the address was never
+  // confirmed. It holds the address so the resend button knows where to send,
+  // and it is cleared as soon as anything else fails.
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState('');
+  const [resending, setResending] = useState(false);
+  const [resendNotice, setResendNotice] = useState('');
 
   // A persisted session should not land on the login form.  Authenticated
   // users are sent to their dashboard (or back to the page they requested).
@@ -88,6 +94,8 @@ export function Login() {
     }
 
     setLoading(true);
+    setUnconfirmedEmail('');
+    setResendNotice('');
 
     try {
       // Step 1: Authenticate with Supabase (credentials only).
@@ -97,6 +105,13 @@ export function Login() {
       const user = await login(formData.email, formData.password, formData.accountType);
 
       if (user) {
+        // An administrator-issued password has to be replaced before anything
+        // else is reachable. The guard in ProtectedRoute enforces this too;
+        // redirecting here simply avoids a visible bounce.
+        if (user.mustChangePassword || user.must_change_password) {
+          navigate('/change-password', { replace: true });
+          return;
+        }
         const from = location.state?.from;
         const target = from && typeof from === 'string' && from.startsWith('/')
           ? from
@@ -106,6 +121,9 @@ export function Login() {
     } catch (error) {
       console.error('Login error:', error);
       const message = describeAuthError(error);
+      if (error?.code === 'EMAIL_NOT_CONFIRMED') {
+        setUnconfirmedEmail(error.email || formData.email.trim().toLowerCase());
+      }
       /* The two account-type failures belong UNDER the picker, not in the
          top-of-form alert - that is where the user has to act.  Both are thrown
          by authService only after it has read the profile, which is why the
@@ -117,6 +135,25 @@ export function Login() {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (resending || !unconfirmedEmail) return;
+    setResending(true);
+    setResendNotice('');
+    try {
+      const result = await resendVerificationEmail(unconfirmedEmail);
+      setResendNotice(
+        result.alreadyConfirmed
+          ? 'That address is already confirmed. Try signing in again.'
+          : `Confirmation link sent to ${unconfirmedEmail}. Check the inbox and the spam folder.`
+      );
+    } catch (error) {
+      console.error('Resend verification failed:', error);
+      setResendNotice(error.message || 'We could not send the link. Try again in a minute.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -138,7 +175,26 @@ export function Login() {
             </div>
 
             {errors.general && (
-              <div className="alert alert-error" role="alert">{errors.general}</div>
+              <div className="alert alert-error" role="alert">
+                {errors.general}
+                {unconfirmedEmail && (
+                  <div className="auth-resend">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleResend}
+                      disabled={resending}
+                    >
+                      {resending ? 'Sending…' : 'Resend confirmation email'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {resendNotice && (
+              <div className="alert alert-info" role="status">{resendNotice}</div>
             )}
 
             <form onSubmit={handleSubmit} className="auth-form" noValidate>

@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { supabase, toCamelCase } from '../config/supabase';
 import { normalizeStatus } from './supabaseService';
+import { validatePassword } from '../utils/password';
 
 /**
  * Mentor data access.
@@ -56,6 +57,29 @@ export const PROGRAM_LABELS = {
   OJT: 'OJT / Intern'
 };
 
+/**
+ * The departments a mentor can be assigned to.
+ *
+ * These mirror the areas the foundation actually runs - the Dream Academy units
+ * plus the office functions - so the picker says something true about the
+ * organisation rather than offering a generic corporate list. The value is
+ * stored verbatim in `users.department`, and the SQL assignment script in
+ * db/patches/ASSIGN_MENTORS_AND_STUDENTS.sql matches on these exact strings.
+ */
+export const MENTOR_DEPARTMENTS = [
+  'Administration',
+  'Community Development',
+  'Digital Media',
+  'Education / Training',
+  'Finance',
+  'Graphic Design',
+  'Human Resources',
+  'IT Department',
+  'Marketing',
+  'Operations',
+  'Research'
+];
+
 const roleKey = (value) => String(value ?? '').trim().toUpperCase().replace(/[\s-]+/g, '_');
 
 export const studentProgramOf = (student) =>
@@ -75,6 +99,74 @@ export const setMentorProgram = async (mentorId, program) => {
   return data;
 };
 
+/**
+ * "Web Development, Database Management" -> ["Web Development", "Database Management"].
+ *
+ * The field is a comma-separated box in the UI and a text[] in the database, so
+ * the conversion lives in one place. Blanks are dropped rather than stored as
+ * empty strings, which would render as stray commas on the profile.
+ */
+export const normaliseExpertise = (value) => {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item).trim()).filter(Boolean);
+  }
+  return String(value || '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+};
+
+/** The readable form of the same list, for display. */
+export const formatExpertise = (value) => normaliseExpertise(value).join(', ');
+
+/**
+ * Save a mentor's department, major/specialization and expertise.
+ *
+ * Written through the ordinary `users` update rather than an RPC: these are
+ * descriptive profile fields with no invariants to enforce, and the row-level
+ * policy already restricts a users update to an administrator or the account
+ * holder.
+ *
+ * The one thing the policy cannot do is grant a column. `users` has a
+ * column-level UPDATE grant rather than a table-level one, so a column added
+ * after that grant was written is refused with 42501 before RLS is even
+ * consulted - which is what "permission denied for table users" means here, and
+ * it is not a row the administrator is barred from. The message below says
+ * which file fixes it instead of leaving that guess to whoever is holding the
+ * screen.
+ */
+export const updateMentorProfile = async (mentorId, { department, specialization, expertise } = {}) => {
+  if (!mentorId) throw new Error('Missing mentor reference.');
+  const client = requireClient();
+
+  const payload = {};
+  if (department !== undefined) payload.department = department ? String(department).trim() : null;
+  if (specialization !== undefined) {
+    payload.specialization = specialization ? String(specialization).trim() : null;
+  }
+  if (expertise !== undefined) payload.expertise = normaliseExpertise(expertise);
+
+  if (Object.keys(payload).length === 0) return null;
+
+  const { data, error } = await client
+    .from('users')
+    .update(payload)
+    .eq('id', mentorId)
+    .select('id, full_name, email, department, specialization, expertise, mentor_program')
+    .single();
+
+  if (error) {
+    if (error.code === '42501') {
+      throw new Error(
+        'The database does not allow this account to edit the mentor profile fields yet. '
+        + 'Run db/migrations/GRANT_MENTOR_PROFILE_COLUMNS.sql in the Supabase SQL Editor, then save again.'
+      );
+    }
+    throw error;
+  }
+  return toCamelCase(data);
+};
+
 /** Every mentor account, newest last. Admin-only by RLS. */
 export const listMentors = async () => {
   const client = requireClient();
@@ -87,7 +179,21 @@ export const listMentors = async () => {
   return mapRows(data);
 };
 
-/** Students currently assigned to one mentor. */
+/**
+ * Students currently assigned to one mentor.
+ *
+ * The role filter is not cosmetic. `users.mentor_id` is a plain foreign key to
+ * `users`, so anything with a mentor_id came back here - including an ADMIN
+ * account or a second MENTOR that had been pointed at this mentor by mistake.
+ * Those rows then counted towards the mentor's roster, their pending queues and
+ * their hours, which is how a dashboard stops matching the records it claims to
+ * describe. Only the two student programmes are supervision targets.
+ *
+ * Deliberately NOT filtered on `is_active`: a deactivated student still belongs
+ * to the mentor who supervised them, and hiding the row would make their
+ * history - and any pending review - disappear without explanation. The UI
+ * marks them as disabled instead.
+ */
 export const listMentorStudents = async (mentorId) => {
   if (!mentorId) return [];
   const client = requireClient();
@@ -95,6 +201,7 @@ export const listMentorStudents = async (mentorId) => {
     .from('users')
     .select('*')
     .eq('mentor_id', mentorId)
+    .in('role', STUDENT_ROLE_VALUES)
     .order('full_name', { ascending: true });
   if (error) throw error;
   return mapRows(data);
@@ -164,17 +271,46 @@ export const promoteToMentor = async (userId, fullName = null) => {
  * session with the new mentor's.
  *
  * The new row is created by the `handle_new_user` trigger as a Trainee; the
- * admin RPC then promotes it to MENTOR.  If the project has "Confirm email"
- * switched on, the account still needs its address confirmed before the mentor
- * can sign in - the caller surfaces that as a warning rather than pretending
- * the account is ready.
+ * admin RPC then promotes it to MENTOR, and a second RPC marks it as still on
+ * an administrator-issued password so the portal routes it to the
+ * change-password screen on first sign-in.
+ *
+ * Three things this function refuses to do:
+ *
+ *   1. **Create a second account for an email that already exists.** Supabase
+ *      does not always report that as an error - with email confirmation on it
+ *      returns a stub user with an empty `identities` array, so a naive caller
+ *      sees "success" and then promotes an id that belongs to nobody. That case
+ *      is detected explicitly below.
+ *   2. **Pretend the account is usable when the address is unconfirmed.** If
+ *      the project has "Confirm email" switched on, the account still needs its
+ *      inbox link before the mentor can sign in. The caller surfaces that as a
+ *      warning rather than reporting a ready account.
+ *   3. **Leave a half-built account behind.** If the promotion fails, the error
+ *      is re-thrown with the address named, so the admin knows exactly which
+ *      account to look at instead of seeing a generic failure.
  */
-export const createMentorAccount = async ({ email, password, fullName }) => {
+export const createMentorAccount = async ({
+  email, password, fullName, department, specialization, expertise
+} = {}) => {
   const url = process.env.REACT_APP_SUPABASE_URL;
   const key = process.env.REACT_APP_SUPABASE_ANON_KEY
     || process.env.REACT_APP_SUPABASE_PUBLISHABLE_KEY;
 
   if (!url || !key) throw new Error('Supabase is not configured.');
+
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanName = String(fullName || '').trim();
+
+  // Validation lives here as well as in the form: this function is the only
+  // door to account creation, and a future caller must not be able to skip it.
+  if (!cleanName) throw new Error('The mentor\u2019s full name is required.');
+  if (!cleanEmail) throw new Error('The mentor\u2019s email address is required.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('That does not look like a valid email address.');
+  }
+  const strength = validatePassword(password);
+  if (!strength.valid) throw new Error(strength.message);
 
   const throwaway = createClient(url, key, {
     auth: {
@@ -184,20 +320,34 @@ export const createMentorAccount = async ({ email, password, fullName }) => {
     }
   });
 
+  // Where the confirmation link lands. `/auth/confirm` already handles
+  // `type=email` and forwards to /login, which is where the mentor signs in
+  // with the password the admin gave them.
+  const siteUrl = (
+    process.env.REACT_APP_SITE_URL
+    || (typeof window !== 'undefined' ? window.location.origin : '')
+  ).replace(/\/$/, '');
+
   const { data, error } = await throwaway.auth.signUp({
-    email: String(email || '').trim().toLowerCase(),
+    email: cleanEmail,
     password,
     options: {
       data: {
-        full_name: String(fullName || '').trim(),
+        full_name: cleanName,
         // The signup trigger only accepts Trainee / OJT-Intern. The promotion
         // below is what actually makes this account a mentor.
         requested_role: 'Trainee'
-      }
+      },
+      ...(siteUrl ? { emailRedirectTo: `${siteUrl}/auth/confirm` } : {})
     }
   });
 
-  if (error) throw error;
+  if (error) {
+    if (isDuplicateEmailError(error)) {
+      throw new Error(`An account already exists for ${cleanEmail}. Use a different email address, or reset the existing account\u2019s password instead.`);
+    }
+    throw error;
+  }
 
   const userId = data?.user?.id;
   if (!userId) {
@@ -206,15 +356,93 @@ export const createMentorAccount = async ({ email, password, fullName }) => {
     );
   }
 
-  await promoteToMentor(userId, fullName);
+  // Supabase obfuscates an existing address by returning a user record with no
+  // identities instead of an error. Promoting that id would either fail or,
+  // worse, quietly re-role an account that already belonged to someone.
+  if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    throw new Error(`An account already exists for ${cleanEmail}. Use a different email address.`);
+  }
+
+  try {
+    await promoteToMentor(userId, cleanName);
+  } catch (promotionError) {
+    throw new Error(
+      `The sign-in for ${cleanEmail} was created, but it could not be made a mentor: `
+      + `${promotionError.message || 'unknown error'}. `
+      + 'Run db/migrations/MENTOR_ROLE_MIGRATION.sql, then promote the account from the mentor list.'
+    );
+  }
+
+  // A mentor is always created with a temporary password, so the flag is part
+  // of creation rather than an optional extra. If this RPC is missing the
+  // account still works - it simply is not forced through the change screen.
+  let mustChangePassword = false;
+  try {
+    await requirePasswordChange(userId);
+    mustChangePassword = true;
+  } catch (flagError) {
+    console.warn('[mentor] could not flag the temporary password', flagError);
+  }
+
+  // Department and expertise are descriptive, so a failure here must not fail
+  // the account - the mentor can be completed from the roster afterwards, and
+  // the caller is told so rather than left guessing why the columns are empty.
+  let profileSaved = false;
+  if (department || specialization || expertise) {
+    try {
+      await updateMentorProfile(userId, { department, specialization, expertise });
+      profileSaved = true;
+    } catch (profileError) {
+      console.warn('[mentor] account created but the profile fields were not saved', profileError);
+    }
+  }
 
   return {
     userId,
-    email: data.user.email,
+    email: data.user.email || cleanEmail,
     // A returned session means the address was confirmed automatically.
-    needsEmailConfirmation: !data.session
+    needsEmailConfirmation: !data.session,
+    mustChangePassword,
+    profileSaved
   };
 };
+
+/** True for the several shapes Supabase uses to say "that email is taken". */
+function isDuplicateEmailError(error) {
+  const code = String(error?.code || '').toLowerCase();
+  const message = String(error?.message || '').toLowerCase();
+  return (
+    code === 'email_exists'
+    || code === 'user_already_exists'
+    || message.includes('already registered')
+    || message.includes('already been registered')
+    || message.includes('already exists')
+  );
+}
+
+/**
+ * Mark an account as still using an administrator-issued password.
+ *
+ * Admin-only in the database (`hyt_require_password_change` checks
+ * is_hyt_admin()), so this is safe to expose to the admin screen and useless
+ * anywhere else.
+ */
+export async function requirePasswordChange(userId) {
+  const client = requireClient();
+  const { data, error } = await client.rpc('hyt_require_password_change', {
+    p_user_id: userId
+  });
+  if (error) throw error;
+  return data;
+}
+
+/** Clear the caller's own flag. Called only after the password has changed. */
+export async function clearPasswordChangeRequired() {
+  const client = requireClient();
+  const { data, error } = await client.rpc('hyt_clear_must_change_password');
+  if (error) throw error;
+  return data;
+}
 
 /* -------------------------------------------------------------------------
  * Supervision workload

@@ -81,6 +81,14 @@
   margin-bottom: 12px;
 }
 
+/* Who reviews this day. Directly under the date because it answers the next
+   question the admin has after "whose day is this" - "who is it waiting on". */
+.admin-report-card-mentor {
+  font-size: 13px;
+  color: var(--muted-text);
+  margin-bottom: 12px;
+}
+
 .admin-report-card-actions {
   display: flex;
   flex-direction: column;

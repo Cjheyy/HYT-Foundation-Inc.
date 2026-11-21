@@ -536,18 +536,22 @@ export function AttendanceNew() {
       // as the same useless message.
       const message = String(error?.message || '').trim()
         || 'Could not confirm your location.';
+      // The diagnostic line only earns its place when the GEOLOCATION layer
+      // actually reported something. A refusal for being 3.4 km away is a
+      // successful fix that the fence rejected, so it has no code and no
+      // permission state - printing "code=none · permission=unknown" under
+      // that sentence reads as an error in the app rather than an answer to
+      // the user. The raw values still go to the console either way.
+      const hasGeolocationState = error?.code !== undefined || error?.permission !== undefined;
       setLocationError({
         message,
-        // Deliberately visible, and deliberately temporary. Every branch of the
-        // message is chosen from `code`, and the reports so far have all landed
-        // in the branch for codes we do not recognise - which is impossible to
-        // diagnose from a description of the sentence alone. This line is what
-        // turns "still not working" into an actual value.
-        detail: [
-          `code=${error?.code ?? 'none'}`,
-          `permission=${error?.permission ?? 'unknown'}`,
-          error?.syncThrow ? 'syncThrow' : null
-        ].filter(Boolean).join(' · ')
+        detail: hasGeolocationState
+          ? [
+            `code=${error?.code ?? 'none'}`,
+            `permission=${error?.permission ?? 'unknown'}`,
+            error?.syncThrow ? 'syncThrow' : null
+          ].filter(Boolean).join(' · ')
+          : ''
       });
       // The raw code, kept out of the sentence. Every branch above is chosen
       // from `code`, and a browser that reports one we do not recognise lands

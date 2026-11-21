@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { Card } from '../../components/Card';
@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { Badge } from '../../components/Badge';
 import { formatDate } from '../../utils/helpers';
 import { isAdminRole } from '../../utils/roleTerms';
-import { isEventActive, applyToOpportunity, getEventSlotState, applicationReleasesSlot } from '../../services/supabaseService';
+import { isEventActive, applyToOpportunity, getEventSlotState, applicationReleasesSlot, getMentorName } from '../../services/supabaseService';
 import { DASHBOARD_DATA_CHANGED_EVENT } from '../../components/AdminDashboardMetrics';
 import { showToast } from '../../utils/notifications';
 import './Detail.css';
@@ -45,6 +45,29 @@ export function OpportunityDetail() {
     if (!oppId || oppId === id) return false;
     return !applicationReleasesSlot(app.status);
   }), [applications, currentUser, id]);
+
+  /**
+   * The mentor assigned to this posting.
+   *
+   * Read off the posting row, never chosen by the applicant - the assignment
+   * belongs to the posting and the student has no say in it. The name comes
+   * from a one-field RPC because a student cannot read another person's
+   * `users` row; when that RPC is missing the line simply does not render.
+   */
+  const assignedMentorId = opportunity?.mentorId || opportunity?.mentor_id || '';
+  const [mentorName, setMentorName] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    if (!assignedMentorId) {
+      setMentorName('');
+      return () => { active = false; };
+    }
+    getMentorName(assignedMentorId).then((name) => {
+      if (active) setMentorName(name || '');
+    });
+    return () => { active = false; };
+  }, [assignedMentorId]);
 
   if (!opportunity || !isEventActive(opportunity)) {
     return (
@@ -208,7 +231,22 @@ export function OpportunityDetail() {
                   <span className="info-label">Application Deadline</span>
                   <span className="info-value">{formatDate(opportunity.applicationDeadline)}</span>
                 </div>
+                <div className="info-item">
+                  <span className="info-label">Assigned Mentor</span>
+                  <span className="info-value">
+                    {mentorName || (assignedMentorId ? 'Assigned - name unavailable' : 'Not assigned yet')}
+                  </span>
+                </div>
               </div>
+
+              {/* Shown before the button, so the applicant knows who they are
+                  being placed with before they commit. */}
+              {mentorName && (
+                <p className="detail-mentor-note">
+                  This posting places you under <strong>{mentorName}</strong>. The
+                  mentor is set by HYT Foundation and cannot be changed from this form.
+                </p>
+              )}
 
               <Button
                 onClick={handleApply}

@@ -10,19 +10,41 @@ import { Modal } from '../../components/Modal';
 import { EmptyState } from '../../components/EmptyState';
 import { Loading } from '../../components/Loading';
 import {
+  MENTOR_DEPARTMENTS,
   MENTOR_PROGRAMS,
   PROGRAM_LABELS,
   assignStudentToMentor,
   createMentorAccount,
+  formatExpertise,
   getMentorOverview,
   mentorProgramOf,
+  normaliseExpertise,
   setMentorProgram,
-  studentProgramOf
+  studentProgramOf,
+  updateMentorProfile
 } from '../../services/mentorService';
 import { setUserActiveStatus } from '../../services/supabaseService';
+import { PASSWORD_HELP_TEXT, validatePassword } from '../../utils/password';
 import '../mentor/MentorDashboard.css';
 
-const emptyMentorForm = { fullName: '', email: '', password: '', program: 'OJT' };
+const emptyMentorForm = {
+  fullName: '',
+  email: '',
+  password: '',
+  program: 'OJT',
+  department: '',
+  specialization: '',
+  expertise: ''
+};
+
+const DEPARTMENT_OPTIONS = MENTOR_DEPARTMENTS.map((name) => ({ value: name, label: name }));
+
+/**
+ * A mentor's expertise arrives as `text[]` from Postgres but as a raw string
+ * while it is still being typed in a form. `normaliseExpertise` handles both,
+ * so the roster never has to care which one it got.
+ */
+const expertiseList = (mentor) => normaliseExpertise(mentor?.expertise);
 
 /**
  * Admin → Mentors.
@@ -49,6 +71,13 @@ export function MentorMonitoring() {
   const [assignTarget, setAssignTarget] = useState(null);
   const [selectedStudents, setSelectedStudents] = useState([]);
   const [assigning, setAssigning] = useState(false);
+
+  // Department / specialization editing. Kept in its own modal rather than a
+  // column of inline inputs: the roster table already carries nine columns and
+  // a tenth would push the action buttons off screen.
+  const [profileTarget, setProfileTarget] = useState(null);
+  const [profileForm, setProfileForm] = useState({ department: '', specialization: '', expertise: '' });
+  const [savingProfile, setSavingProfile] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -136,14 +165,26 @@ export function MentorMonitoring() {
       toast.error('Name and email are required.');
       return;
     }
-    if (password.length < 8) {
-      toast.error('Password must be at least 8 characters.');
+    // Mirrors PASSWORD_POLICY exactly. The old check only counted characters,
+    // so a password this form accepted could still be refused by Supabase -
+    // and the mentor then could not sign in with what the admin was told to
+    // hand over.
+    const strength = validatePassword(password);
+    if (!strength.valid) {
+      toast.error(strength.message);
       return;
     }
 
     setCreating(true);
     try {
-      const result = await createMentorAccount({ email, password, fullName });
+      const result = await createMentorAccount({
+        email,
+        password,
+        fullName,
+        department: form.department,
+        specialization: form.specialization,
+        expertise: form.expertise
+      });
       // The account is a mentor at this point; the program is a separate write
       // so a failure here cannot leave a half-created account behind. If the
       // RPC is missing (migration not run yet) the mentor simply stays on the
@@ -156,7 +197,15 @@ export function MentorMonitoring() {
       }
       toast.success('Mentor account created.');
       if (result.needsEmailConfirmation) {
-        toast.warning('Email confirmation is switched on in Supabase. Confirm the address before the mentor can sign in.');
+        // The confirmation link was sent to the address as part of creation, so
+        // the admin's job is now to hand over the temporary password - not to
+        // confirm the address on the mentor's behalf.
+        toast.info(
+          `A confirmation link was sent to ${result.email}. The mentor must open it and then `
+          + 'replace the temporary password on first sign-in.'
+        );
+      } else if (result.mustChangePassword) {
+        toast.info('Share the temporary password with the mentor - they will be asked to change it on first sign-in.');
       }
       setForm(emptyMentorForm);
       setCreateOpen(false);
@@ -172,6 +221,32 @@ export function MentorMonitoring() {
   const openAssign = (mentor) => {
     setAssignTarget(mentor);
     setSelectedStudents([]);
+  };
+
+  const openProfile = (mentor) => {
+    setProfileTarget(mentor);
+    setProfileForm({
+      department: mentor.department || '',
+      specialization: mentor.specialization || '',
+      expertise: formatExpertise(mentor.expertise)
+    });
+  };
+
+  const submitProfile = async (event) => {
+    event.preventDefault();
+    if (!profileTarget) return;
+    setSavingProfile(true);
+    try {
+      await updateMentorProfile(profileTarget.id, profileForm);
+      toast.success('Mentor profile updated.');
+      setProfileTarget(null);
+      await load();
+    } catch (profileError) {
+      console.error('[admin] mentor profile update failed', profileError);
+      toast.error(profileError.message || 'Could not save the mentor profile.');
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   const toggleStudent = (id) => {
@@ -278,6 +353,24 @@ export function MentorMonitoring() {
                         {mentor.fullName || mentor.email}
                       </Link>
                       <div className="mentor-progress-label">{mentor.email}</div>
+                      <div className="mentor-progress-label">
+                        {mentor.department || (
+                          <span className="mentor-missing">No department set</span>
+                        )}
+                        {mentor.specialization ? ` · ${mentor.specialization}` : ''}
+                      </div>
+                      {expertiseList(mentor).length > 0 && (
+                        <div className="mentor-expertise-chips">
+                          {expertiseList(mentor).slice(0, 3).map((item) => (
+                            <span className="mentor-expertise-chip" key={item}>{item}</span>
+                          ))}
+                          {expertiseList(mentor).length > 3 && (
+                            <span className="mentor-expertise-chip is-more">
+                              +{expertiseList(mentor).length - 3}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td>
                       <select
@@ -308,9 +401,19 @@ export function MentorMonitoring() {
                     <td>{mentor.verifiedHours} / {mentor.requiredHours || '-'}</td>
                     <td>
                       <div className="mentor-row-actions">
-                        <Button size="sm" variant="outline" onClick={() => openAssign(mentor)}>
-                          Assign
+                        <Button size="sm" variant="outline" onClick={() => openProfile(mentor)}>
+                          Profile
                         </Button>
+                        {/* Only offered when there is actually someone this
+                            mentor could take. An always-present button made the
+                            fallback look like the primary assignment method. */}
+                        {overview.unassigned.some(
+                          (student) => studentProgramOf(student) === mentorProgramOf(mentor)
+                        ) && (
+                          <Button size="sm" variant="outline" onClick={() => openAssign(mentor)}>
+                            Assign unassigned
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="outline"
@@ -351,7 +454,7 @@ export function MentorMonitoring() {
               type="password"
               value={form.password}
               onChange={(event) => setForm({ ...form, password: event.target.value })}
-              help="At least 8 characters. Share it with the mentor and ask them to change it."
+              help={`${PASSWORD_HELP_TEXT}. Share it with the mentor - they are asked to replace it the first time they sign in.`}
               required
             />
             <Select
@@ -362,6 +465,28 @@ export function MentorMonitoring() {
               help="A Trainee mentor only takes Trainees; an OJT mentor only takes OJT/Intern students."
               required
             />
+            <Select
+              label="Department handled"
+              value={form.department}
+              onChange={(event) => setForm({ ...form, department: event.target.value })}
+              options={DEPARTMENT_OPTIONS}
+              placeholder="Not set"
+              help="Used when matching this mentor to OJT and Trainee postings."
+            />
+            <Input
+              label="Major / specialization"
+              value={form.specialization}
+              onChange={(event) => setForm({ ...form, specialization: event.target.value })}
+              placeholder="e.g. BS Information Technology"
+              help="Optional. Shown on the mentor's profile next to the department."
+            />
+            <Input
+              label="Expertise"
+              value={form.expertise}
+              onChange={(event) => setForm({ ...form, expertise: event.target.value })}
+              placeholder="e.g. Web development, Database design"
+              help="Comma-separated. The first few are shown as chips on the mentor roster."
+            />
           </div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
             <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
@@ -370,12 +495,70 @@ export function MentorMonitoring() {
         </form>
       </Modal>
 
-      {/* Assign students */}
+      {/* Mentor profile - department, major and expertise.
+          Separate from the roster row because those fields decide which
+          postings a mentor can be matched to; editing them deserves a form
+          with room for a help line, not a cramped inline cell. */}
+      <Modal
+        isOpen={Boolean(profileTarget)}
+        onClose={() => setProfileTarget(null)}
+        title={profileTarget ? `Profile · ${profileTarget.fullName || profileTarget.email}` : 'Mentor profile'}
+      >
+        <form onSubmit={submitProfile}>
+          <p className="mentor-muted" style={{ marginBottom: 12 }}>
+            {profileTarget ? PROGRAM_LABELS[mentorProgramOf(profileTarget)] : ''} mentor
+            {profileTarget?.email ? ` · ${profileTarget.email}` : ''}
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Select
+              label="Department handled"
+              value={profileForm.department}
+              onChange={(event) => setProfileForm({ ...profileForm, department: event.target.value })}
+              options={DEPARTMENT_OPTIONS}
+              placeholder="Not set"
+              help="Used when matching this mentor to OJT and Trainee postings."
+            />
+            <Input
+              label="Major / specialization"
+              value={profileForm.specialization}
+              onChange={(event) => setProfileForm({ ...profileForm, specialization: event.target.value })}
+              placeholder="e.g. BS Information Technology"
+              help="Optional. Shown on the roster next to the department."
+            />
+            <Input
+              label="Expertise"
+              value={profileForm.expertise}
+              onChange={(event) => setProfileForm({ ...profileForm, expertise: event.target.value })}
+              placeholder="e.g. Web development, Database design"
+              help="Comma-separated. The first three are shown as chips on the roster."
+            />
+          </div>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
+            <Button type="button" variant="outline" onClick={() => setProfileTarget(null)}>Cancel</Button>
+            <Button type="submit" disabled={savingProfile}>
+              {savingProfile ? 'Saving...' : 'Save profile'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Assign students - fallback path only.
+          The normal route is the posting: an OJT Posting or a Trainee Posting
+          carries a mentor, the application snapshots it, and approval performs
+          the assignment. This dialog exists for the students who applied before
+          their posting had a mentor, and it can only ever reach a student who
+          has none - `overview.unassigned` is the only source it lists. */}
       <Modal
         isOpen={Boolean(assignTarget)}
         onClose={() => setAssignTarget(null)}
         title={assignTarget ? `Assign ${PROGRAM_LABELS[mentorProgramOf(assignTarget)]} students to ${assignTarget.fullName || assignTarget.email}` : 'Assign students'}
       >
+        <p className="mentor-muted" style={{ marginBottom: 12 }}>
+          <strong>Fallback only.</strong> Mentors are normally assigned through
+          an OJT Posting or a Trainee Posting, which carries the mentor onto
+          every application filed against it. Use this list only for a student
+          who has no mentor and whose posting never had one.
+        </p>
         {assignableStudents.length === 0 ? (
           <p className="mentor-muted">
             {overview.unassigned.length === 0

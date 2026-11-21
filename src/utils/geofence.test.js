@@ -231,6 +231,29 @@ describe('describeGeofenceFailure', () => {
     expect(message).not.toMatch(/meters away/);
   });
 
+  /**
+   * The screenshot case.
+   *
+   * A trainee 3.4 km from HYT Building with a ±128 m fix was told "your
+   * location is only accurate to ±128 m" - as though stepping outside would
+   * fix it, when even a perfect fix would still be refused. Distance is the
+   * decisive fact and has to be the one reported.
+   */
+  it('reports the distance, not the accuracy, when the fix is plainly outside', () => {
+    const result = atOffice(3365, 128);
+    expect(result.reason).toBe('outside');
+    const message = describeGeofenceFailure(result, { action: 'clock in' });
+    expect(message).toMatch(/3\.4 km away/);
+    expect(message).not.toMatch(/accurate to/);
+  });
+
+  it('still reports accuracy for a vague fix that is near the door', () => {
+    // Inside the fence, so "get a better fix" is the true and useful advice.
+    const result = atOffice(40, GEOFENCE_MAX_ACCURACY_METERS + 60);
+    expect(result.reason).toBe('imprecise');
+    expect(describeGeofenceFailure(result, { action: 'clock in' })).toMatch(/accurate to/);
+  });
+
   it('stays short enough to read in a toast', () => {
     // Three sentences explaining the mechanism was reported as too long. The
     // number and the rule are the whole message. (A period count would trip

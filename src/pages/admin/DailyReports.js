@@ -26,21 +26,23 @@ import './DailyReports.css';
  * Admin → Daily Reports.
  *
  * A trainee files three updates a day (11:00, 15:00, 17:00) and all three land
- * in ONE row. This screen reads that row back as a single consolidated day.
+ * in ONE row. This screen reads that row back as a single consolidated day, so
+ * the administrator never has to open three records to learn where a student
+ * stands.
  *
- * There is no per-filing approval queue. Approving a half-finished day would
- * mean approving the same report three times, and the earlier approvals would
- * be for a document that has since changed - so:
+ * The day is the unit of decision, and its state comes from two things: whether
+ * the 5 PM filing exists (that is what makes the day final) and what the mentor
+ * has done with it. Those give the five states below, in the order they are
+ * shown - the ones that still need a human first, the settled ones last.
  *
- *   - the whole day is what gets reviewed, never an individual slot;
- *   - **Approve is locked until the 17:00 filing exists** (`complete`), because
- *     only then is the day final;
- *   - each day is approved ONCE, and that one action covers all three slots.
+ *   Awaiting mentor approval  the 5 PM report is in, nobody has decided yet
+ *   Needs revision            the mentor returned it and the student has not
+ *                             re-filed since
+ *   Incomplete                no 5 PM report, so the day is not final
+ *   Approved                  the mentor signed the whole day off
  *
- * A day is still LISTED before it is complete - the administrator can watch it
- * take shape and see what has been filed so far. Those days are grouped into an
- * "Incomplete" section instead of being mixed in with the approvable ones, so
- * the approve queue stays unambiguous and the gap stays visible.
+ * Approving here is still allowed - an administrator can act as the reviewer -
+ * but the normal path is the mentor's, and this screen is the oversight view.
  */
 export function AdminDailyReports() {
   const { state, dispatch } = useApp();
@@ -50,9 +52,20 @@ export function AdminDailyReports() {
 
   const days = useMemo(() => groupReportsByDay(dailyReports), [dailyReports]);
 
-  // Split rather than filter-and-forget: a day without its 5 PM filing is not
-  // approvable, but it is still information the administrator needs.
-  const ready = useMemo(() => days.filter((row) => dayHasSummary(row)), [days]);
+  const statusOf = (row) => normalizeStatus(row?.status);
+
+  const awaiting = useMemo(
+    () => days.filter((row) => dayHasSummary(row) && !['APPROVED', 'REJECTED', 'RETURNED'].includes(statusOf(row))),
+    [days]
+  );
+  const returned = useMemo(
+    () => days.filter((row) => ['REJECTED', 'RETURNED'].includes(statusOf(row))),
+    [days]
+  );
+  const approved = useMemo(
+    () => days.filter((row) => statusOf(row) === 'APPROVED'),
+    [days]
+  );
   const incomplete = useMemo(() => days.filter((row) => !dayHasSummary(row)), [days]);
 
   const nameOf = (userId) => {
@@ -60,9 +73,24 @@ export function AdminDailyReports() {
     return person?.fullName || person?.full_name || person?.email || userId;
   };
 
+  /**
+   * The mentor the student is assigned to.
+   *
+   * Read from `users.mentor_id`, which is the real relationship - the same one
+   * the mentor's own queue resolves - rather than from the application or the
+   * posting, either of which can change without the assignment changing.
+   */
+  const mentorOf = (userId) => {
+    const student = users.find((item) => item.id === userId);
+    const mentorId = student?.mentorId || student?.mentor_id;
+    if (!mentorId) return '';
+    const mentor = users.find((item) => item.id === mentorId);
+    return mentor?.fullName || mentor?.full_name || mentor?.email || 'Mentor';
+  };
+
   // Same normalisation the service uses, so "Approved" / "approved" / "APPROVED"
   // all read the same way here as they do everywhere else.
-  const isApproved = (row) => normalizeStatus(row?.status) === 'APPROVED';
+  const isApproved = (row) => statusOf(row) === 'APPROVED';
 
   const openReview = (row) => {
     setSelectedReport(row);
@@ -150,6 +178,8 @@ export function AdminDailyReports() {
     const day = rowDay(row);
     const complete = dayHasSummary(row);
     const approved = isApproved(row);
+    const needsRevision = ['REJECTED', 'RETURNED'].includes(statusOf(row));
+    const mentor = mentorOf(userId);
 
     return (
       <Card key={`${userId}-${day}`} className="admin-report-card">
@@ -157,22 +187,30 @@ export function AdminDailyReports() {
           <div className="admin-report-card-who">
             <h3 className="admin-report-card-name">{nameOf(userId)}</h3>
             <p className="admin-report-card-date">{formatDate(day)}</p>
+            <p className="admin-report-card-mentor">
+              {mentor ? `Mentor: ${mentor}` : 'No mentor assigned'}
+            </p>
           </div>
 
           <div className="admin-report-card-actions">
-            {complete ? (
-              approved
-                ? <span className="report-day-flag is-complete">Approved</span>
-                : <span className="report-day-flag is-complete">Ready to approve</span>
+            {approved ? (
+              <span className="report-day-flag is-complete">Approved</span>
+            ) : needsRevision ? (
+              <span className="report-day-flag is-returned">Needs revision</span>
+            ) : complete ? (
+              <span className="report-day-flag is-pending">Awaiting mentor approval</span>
             ) : (
               <span className="report-day-flag is-partial">No 5 PM report</span>
             )}
 
-            {complete && !approved && (
-              <Button size="sm" onClick={() => openReview(row)}>Review</Button>
-            )}
-            {complete && approved && (
-              <Button size="sm" variant="outline" onClick={() => openReview(row)}>View</Button>
+            {complete && (
+              <Button
+                size="sm"
+                variant={approved || needsRevision ? 'outline' : 'primary'}
+                onClick={() => openReview(row)}
+              >
+                {approved || needsRevision ? 'View' : 'Review'}
+              </Button>
             )}
           </div>
         </div>
@@ -190,8 +228,10 @@ export function AdminDailyReports() {
         <h1 className="page-title">Daily Reports</h1>
         <p className="page-subtitle">
           {days.length} day{days.length === 1 ? '' : 's'} filed
-          {ready.length > 0 ? ` · ${ready.length} ready` : ''}
+          {awaiting.length > 0 ? ` · ${awaiting.length} awaiting approval` : ''}
+          {returned.length > 0 ? ` · ${returned.length} needs revision` : ''}
           {incomplete.length > 0 ? ` · ${incomplete.length} incomplete` : ''}
+          {approved.length > 0 ? ` · ${approved.length} approved` : ''}
         </p>
       </div>
 
@@ -201,18 +241,34 @@ export function AdminDailyReports() {
         </Card>
       ) : (
         <>
-          {ready.length > 0 && (
+          {awaiting.length > 0 && (
             <section className="admin-report-section">
               <div className="admin-report-section-head">
-                <h2 className="admin-report-section-title">Ready to approve</h2>
-                <span className="admin-report-section-count">{ready.length}</span>
+                <h2 className="admin-report-section-title">Awaiting mentor approval</h2>
+                <span className="admin-report-section-count">{awaiting.length}</span>
               </div>
               <p className="admin-report-section-note">
-                The 5 PM report is in, so the whole day is final. One approval
-                covers all three updates.
+                The 5 PM report is in, so the whole day is final and waiting on the
+                assigned mentor. One approval covers all three updates.
               </p>
               <div className="admin-report-section-list">
-                {ready.map(renderDayCard)}
+                {awaiting.map(renderDayCard)}
+              </div>
+            </section>
+          )}
+
+          {returned.length > 0 && (
+            <section className="admin-report-section">
+              <div className="admin-report-section-head">
+                <h2 className="admin-report-section-title">Needs revision</h2>
+                <span className="admin-report-section-count">{returned.length}</span>
+              </div>
+              <p className="admin-report-section-note">
+                The mentor returned these days with a note. They stay here until the
+                student re-files, at which point they go back for approval.
+              </p>
+              <div className="admin-report-section-list">
+                {returned.map(renderDayCard)}
               </div>
             </section>
           )}
@@ -232,6 +288,21 @@ export function AdminDailyReports() {
               </div>
             </section>
           )}
+
+          {approved.length > 0 && (
+            <section className="admin-report-section">
+              <div className="admin-report-section-head">
+                <h2 className="admin-report-section-title">Approved</h2>
+                <span className="admin-report-section-count">{approved.length}</span>
+              </div>
+              <p className="admin-report-section-note">
+                Signed off by the mentor. Kept here as the record of the day.
+              </p>
+              <div className="admin-report-section-list">
+                {approved.map(renderDayCard)}
+              </div>
+            </section>
+          )}
         </>
       )}
 
@@ -246,6 +317,16 @@ export function AdminDailyReports() {
             <div className="admin-review-meta">
               <div><strong>Trainee:</strong> {nameOf(rowUserId(selectedReport))}</div>
               <div><strong>Date:</strong> {formatDate(rowDay(selectedReport))}</div>
+              <div>
+                <strong>Mentor:</strong>{' '}
+                {mentorOf(rowUserId(selectedReport)) || 'Not assigned'}
+              </div>
+              {String(selectedReport.adminNote || selectedReport.admin_note || '').trim() && (
+                <div>
+                  <strong>Reviewer's note:</strong>{' '}
+                  {String(selectedReport.adminNote || selectedReport.admin_note).trim()}
+                </div>
+              )}
             </div>
 
             {/* The whole day, not one slot - this is what "one approval" is
@@ -255,6 +336,11 @@ export function AdminDailyReports() {
             {isApproved(selectedReport) ? (
               <p className="admin-review-note">
                 This day has already been approved.
+              </p>
+            ) : ['REJECTED', 'RETURNED'].includes(statusOf(selectedReport)) ? (
+              <p className="admin-review-note is-warning">
+                This day was returned to the trainee for revision. It becomes
+                reviewable again once they re-file the corrected day.
               </p>
             ) : (
               <>
