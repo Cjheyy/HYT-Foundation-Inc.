@@ -134,7 +134,10 @@ export function Events() {
                         </Badge>
                       ) : null}
                     </div>
-                    <h3 className="program-title">{event.title}</h3>
+                    {/* h2, not h3: the cards are the page's content and there is
+                        no section heading between them and the page title, so an
+                        h3 left the outline skipping a level. */}
+                    <h2 className="program-title">{event.title}</h2>
                     <p className="program-description">
                       {String(event.description || '').substring(0, 150)}
                       {event.description?.length > 150 ? '...' : ''}
@@ -183,6 +186,7 @@ export function Events() {
             <EmptyState
               icon="calendar"
               title="No Events Found"
+              headingLevel={2}
               message="Try adjusting your filters or search terms"
             />
           )}

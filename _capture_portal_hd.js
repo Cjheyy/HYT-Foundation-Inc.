@@ -402,6 +402,14 @@ const rowsFor = (table, url, viewerId) => {
       if (msg.type() === 'error') pageErrors.push(String(msg.text()).slice(0, 140));
     });
     page.on('pageerror', (err) => pageErrors.push('pageerror: ' + String(err).slice(0, 140)));
+    // `LOG_404=1` names the URL behind every 4xx. Without it the sweep can only
+    // say "Failed to load resource", which is indistinguishable between the
+    // stubbed RPCs (expected here) and a genuinely missing asset.
+    if (process.env.LOG_404) {
+      page.on('response', (res) => {
+        if (res.status() >= 400) console.log(`      ${res.status()} ${res.url()}`);
+      });
+    }
     console.log(`\n##### ${role.name.toUpperCase()} #####`);
 
     for (let i = 0; i < role.routes.length; i++) {

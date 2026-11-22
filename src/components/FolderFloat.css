@@ -110,13 +110,16 @@
 }
 
 .folder-float__label {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 .folder-float__sub {
-  font-size: 11px;
-  opacity: 0.55;
+  font-size: 11.5px;
+  /* 0.55 on a light flap measured under 4.5:1; 0.7 clears it without turning
+     the line into a second heading. */
+  opacity: 0.7;
 }
 
 .folder-float__trigger {
@@ -157,29 +160,50 @@
   height: 0;
 }
 
-.folder-float[data-open] .folder-float__items::before {
+/* The pad is the invisible bridge that keeps a HOVER-opened folder open while
+   the pointer travels from the flap up to a pill. A click-opened folder has no
+   such problem, and a large invisible box that captures pointer events is a
+   liability - so it is drawn only for `trigger="hover"`.
+   It is also clamped to the viewport. At the widest spread the pad is 600px,
+   which is wider than a phone, and an unclamped pad made the whole page scroll
+   sideways: an absolutely positioned box still contributes to the scrollable
+   area even though nothing is painted. */
+.folder-float[data-trigger='hover'][data-open] .folder-float__items::before {
   content: '';
   position: absolute;
   top: calc(-1 * (var(--ff-lift) + 120px));
-  left: calc(-1 * (var(--ff-spread) + 100px));
-  width: calc(2 * var(--ff-spread) + 200px);
+  left: 0;
+  width: min(calc(2 * var(--ff-spread) + 200px), calc(100vw - 24px));
   height: calc(var(--ff-lift) + 120px);
+  transform: translateX(-50%);
 }
 
+/* The pills are the whole menu, so they are sized as controls rather than as
+   decoration: 44px tall (the comfortable thumb target), 15px semibold text, and
+   a 1px tinted edge. The edge is what keeps a white pill readable on a white
+   page - the shadow alone left the top edge dissolving into the background.
+   `box-sizing` so the 44px is the hit area, not 44px plus borders. */
 .folder-float__item {
   position: absolute;
   top: 0;
   left: 50%;
+  box-sizing: border-box;
   margin: 0;
-  padding: 0 14px;
-  height: 34px;
-  border: 0;
-  border-radius: 17px;
+  padding: 0 20px;
+  height: 44px;
+  border: 1px solid var(--border-info);
+  border-radius: 22px;
   background: var(--ff-item);
   color: var(--ff-item-ink);
-  font: inherit;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
   white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+  box-shadow:
+    0 1px 2px rgba(11, 59, 68, 0.1),
+    0 10px 22px -10px rgba(11, 59, 68, 0.42);
   cursor: pointer;
   outline: none;
   opacity: 0;
@@ -220,6 +244,14 @@
 
 .folder-float[data-open] .folder-float__item:active {
   scale: 0.97;
+}
+
+/* Keyboard users get a ring. The pill declared `outline: none` and put nothing
+   in its place, so once the folder was open the items were reachable with Tab
+   but invisible while focused. */
+.folder-float__item:focus-visible {
+  outline: 2px solid var(--info-text);
+  outline-offset: 3px;
 }
 
 .folder-float__item[data-pop] {
@@ -263,15 +295,16 @@
   }
 }
 
-/* The hover pad above the pills is an invisible box wide enough to bridge the
-   gap between the pills and the folder. At the default +200px it is 436px wide
-   on a phone, which is wider than the viewport and made the whole page scroll
-   sideways. The pad only has to reach past the outermost pill, so the extra
-   margin shrinks with the spread. */
+/* The hover pad is clamped in its own rule now, so the only thing left to
+   adjust on a phone is the pill itself. */
 @media (max-width: 480px) {
-  .folder-float[data-open] .folder-float__items::before {
-    left: calc(-1 * (var(--ff-spread) + 24px));
-    width: calc(2 * var(--ff-spread) + 48px);
+  /* The height stays at the full 44px - a thumb does not get smaller with the
+     screen. Only the horizontal padding and the type give way, which is what
+     keeps five labels inside a 390px viewport. */
+  .folder-float__item {
+    padding: 0 15px;
+    font-size: 14px;
+    letter-spacing: 0;
   }
 }
 

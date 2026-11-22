@@ -19,7 +19,13 @@ export function Input({
   const inputId = props.id || `input-${generatedId}`;
   const errorId = `${inputId}-error`;
   const helpId = `${inputId}-help`;
-  const describedBy = [error ? errorId : null, help && !error ? helpId : null]
+  // `aria-describedby` has to be merged, not spread over the top. It used to be
+  // set here and then overwritten by `{...props}` below - and PasswordField
+  // always passes it, even as undefined, which removed the attribute entirely.
+  // The result was that a password error message was rendered but never
+  // announced with the field.
+  const { 'aria-describedby': ariaDescribedBy, ...rest } = props;
+  const describedBy = [ariaDescribedBy, error ? errorId : null, help && !error ? helpId : null]
     .filter(Boolean)
     .join(' ') || undefined;
 
@@ -42,7 +48,7 @@ export function Input({
         className={`form-input ${className} ${error ? 'error' : ''}`}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={describedBy}
-        {...props}
+        {...rest}
       />
       {error && <div className="form-error" id={errorId} role="alert">{error}</div>}
       {help && !error && <div className="form-help" id={helpId}>{help}</div>}

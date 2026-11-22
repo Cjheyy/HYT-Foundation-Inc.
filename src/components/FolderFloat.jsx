@@ -23,10 +23,13 @@ import './FolderFloat.css';
 const { Bodies, Body, Composite, Engine } = Matter;
 
 const DEFAULT_ITEMS = ['Try a warmer palette', 'Tighten the spacing', 'Logo feels small', 'Love the new hero'];
-const PAD = 28;
-const CHAR = 6.8;
-const GAP = 12;
-const ROW = 52;
+/* Fallback measurements, used only on the very first paint - before the pills
+   have been measured the layout still has to place them somewhere. They track
+   the stylesheet: 2 x 20px padding, and a 15px label averaging 0.52em. */
+const PAD = 40;
+const CHAR = 7.8;
+const GAP = 14;
+const ROW = 60;
 const DRAG_MIN = 4;
 const ZONE_PAD = 8;
 
@@ -35,19 +38,27 @@ const jitter = (i) => {
   return x - Math.floor(x);
 };
 
-const layout = (list, spread, lift, tilt, sizes) => {
+/**
+ * Place the pills in rows centred on the folder.
+ *
+ * `colGap` and `rowGap` are props rather than constants so a page can tighten
+ * them on a narrow viewport without shrinking the pills themselves - a 44px
+ * target is worth keeping at every width, and the space between the targets is
+ * the cheapest thing to give up.
+ */
+const layout = (list, spread, lift, tilt, sizes, colGap = GAP, rowGap = ROW) => {
   const rows = [];
   let row = [];
   let width = 0;
   list.forEach((item, i) => {
     const pw = sizes[i]?.w ?? PAD + item.label.length * CHAR;
-    if (row.length && width + GAP + pw > spread * 2) {
+    if (row.length && width + colGap + pw > spread * 2) {
       rows.push({ items: row, width });
       row = [];
       width = 0;
     }
     row.push({ i, pw });
-    width += (row.length > 1 ? GAP : 0) + pw;
+    width += (row.length > 1 ? colGap : 0) + pw;
   });
   if (row.length) rows.push({ items: row, width });
   const pos = [];
@@ -56,8 +67,8 @@ const layout = (list, spread, lift, tilt, sizes) => {
     const shift = (ri % 2 ? 1 : -1) * Math.min(16, spread * 0.1);
     r.items.forEach(({ i, pw }) => {
       const j = jitter(i);
-      pos[i] = { x: x + pw / 2 + shift + (j - 0.5) * 6, y: -lift - ri * ROW - j * 6, r: tilt * (j * 2 - 1) };
-      x += pw + GAP;
+      pos[i] = { x: x + pw / 2 + shift + (j - 0.5) * 6, y: -lift - ri * rowGap - j * 6, r: tilt * (j * 2 - 1) };
+      x += pw + colGap;
     });
   });
   return pos;
@@ -86,6 +97,8 @@ export default function FolderFloat({
   spread = 180,
   lift = 26,
   tilt = 8,
+  rowGap = ROW,
+  colGap = GAP,
   flapAngle = 34,
   restAngle = 16,
   openDuration = 520,
@@ -117,7 +130,7 @@ export default function FolderFloat({
   const list = items.map((item) => (typeof item === 'string' ? { label: item, value: item } : item));
   const n = list.length;
   const sub = sublabel || `${n} ${n === 1 ? 'note' : 'notes'}`;
-  const pos = layout(list, spread, lift, tilt, sizes);
+  const pos = layout(list, spread, lift, tilt, sizes, colGap, rowGap);
 
   const labelsKey = list.map((item) => item.label).join('|');
   useLayoutEffect(() => {

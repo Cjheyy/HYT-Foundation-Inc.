@@ -9,7 +9,7 @@
 --   invisible to every mentor dashboard no matter how many mentors exist.
 --
 -- WHAT IT DOES
---   1. Creates the accounts in `v_trainees` end to end: auth user with a real
+--   1. Creates the accounts in the roster end to end: auth user with a real
 --      bcrypt hash, auth identity, public profile, role Trainee, active, and
 --      flagged to change the password on first sign-in.
 --   2. Places each one on the Trainee Posting named in the same row, which is
@@ -17,16 +17,19 @@
 --   3. Reports what is left over, so nothing is assumed.
 --
 -- EDIT BEFORE RUNNING
---   The rows in `v_trainees`. Each row is
+--   The rows in PART 1. Each row is
 --       (full name, email, temporary password, program title)
---   `program_title` must match an existing Trainee Posting (public.programs)
---   closely enough for a case-insensitive comparison - the query below trims
---   and compares on `lower(title)`. Leave it NULL to create the account without
---   placing it.
+--   `program_title` is matched against public.programs in this order: exact
+--   (ignoring case and padding), then either title containing the other, then -
+--   only when the table holds a single posting - that posting. Leave it NULL to
+--   create the account without placing it.
 --
---   The three rows below are EXAMPLES. Replace them. Running this file with the
---   examples still in place creates three accounts nobody asked for, which is
---   exactly the kind of seed data that had to be cleaned out of the postings.
+--   The three rows already in PART 1 are the real roster that was being
+--   created. Check the spelling of each name and email before running: a
+--   typo here becomes an account that cannot sign in, and the address is what
+--   the person receives the invitation at. Ma. Theo Tabao has a NULL posting
+--   on purpose - the account is created, and she is placed later from
+--   Admin -> Students.
 --
 -- PASSWORDS
 --   Hashed with bcrypt by `crypt()`; the plain text is never stored or printed.
@@ -44,10 +47,17 @@
 --   db/patches/ASSIGN_MENTORS_AND_STUDENTS.sql  (postings carry their mentor)
 --
 -- HOW TO RUN
---   Paste the whole file and run it once, in one go. The roster lives in a
---   temporary table so it is written down exactly once; running the file in
---   pieces would leave that table behind and the later parts would fail with
---   "relation trainee_roster does not exist".
+--   Paste the whole file, then press Ctrl+A inside the editor before clicking
+--   Run. The SQL Editor runs the SELECTION when there is one, and only the
+--   whole file when there is not. A highlight left over from editing the roster
+--   is what produces errors like
+--       syntax error at or near "'James Borja'"
+--   because the editor was handed the list of rows and nothing else - a VALUES
+--   list with no INSERT in front of it.
+--
+--   The roster lives in a temporary table so it is written down exactly once;
+--   running the file in pieces would leave that table behind and the later
+--   parts would fail with "relation trainee_roster does not exist".
 -- ===========================================================================
 
 
@@ -56,20 +66,24 @@
 --
 -- Filled in below as a temporary table rather than inline in the loop, so the
 -- verification at the end can compare the roster against what actually landed.
+--
+-- Built with CREATE TABLE ... AS VALUES rather than CREATE then INSERT: one
+-- statement, so the column list and the rows cannot be separated. A stray
+-- selection or a splitter that breaks at a newline used to leave a bare list of
+-- tuples on its own, which fails with
+--     syntax error at or near "'<first name>'"
+-- That error means the rows arrived without their INSERT, not that the rows are
+-- wrong.
 -- ===========================================================================
 DROP TABLE IF EXISTS pg_temp.trainee_roster;
 
-CREATE TEMP TABLE trainee_roster (
-  full_name     TEXT,
-  email         TEXT,
-  temp_password TEXT,
-  program_title TEXT
-);
-
-INSERT INTO trainee_roster (full_name, email, temp_password, program_title) VALUES
-  ('Example Trainee One', 'trainee1@hytfoundation.org', 'HytTrainee2026!', 'Dream Academy - Community'),
-  ('Example Trainee Two', 'trainee2@hytfoundation.org', 'HytTrainee2026!', 'Dream Academy - Community'),
-  ('Example Trainee Three', 'trainee3@hytfoundation.org', 'HytTrainee2026!', NULL);
+CREATE TEMP TABLE trainee_roster AS
+SELECT *
+  FROM (VALUES
+    ('James Borja',    'trainee1hytfoundation@gmail.com', 'HytTrainee2026!', 'Dream Academy - Community'),
+    ('Jian Librero',   'trainee2hytfoundation@gmail.com', 'HytTrainee2026!', 'Dream Academy - Community'),
+    ('Ma. Theo Tabao', 'trainee3hytfoundation@gmail.com', 'HytTrainee2026!', NULL::text)
+  ) AS v(full_name, email, temp_password, program_title);
 
 
 -- ===========================================================================
@@ -89,6 +103,17 @@ DECLARE
   v_reused   INT := 0;
   v_skipped  INT := 0;
 BEGIN
+  -- A guard, so a half-run file says something useful. Without it the loop
+  -- below fails with a bare "relation trainee_roster does not exist", which
+  -- reads like a broken script rather than a missing step.
+  IF to_regclass('pg_temp.trainee_roster') IS NULL THEN
+    RAISE EXCEPTION 'The roster table is missing. Run the whole file in one go: click in the editor, press Ctrl+A, then Run.';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM trainee_roster) THEN
+    RAISE EXCEPTION 'The roster table is empty. Fill in the rows in PART 1 before running.';
+  END IF;
+
   FOR v_row IN
     SELECT full_name, lower(trim(email)) AS email, temp_password, program_title
       FROM trainee_roster
@@ -204,6 +229,10 @@ DECLARE
   v_placed   INT := 0;
   v_unplaced INT := 0;
 BEGIN
+  IF to_regclass('pg_temp.trainee_roster') IS NULL THEN
+    RAISE EXCEPTION 'The roster table is missing. Run the whole file in one go: click in the editor, press Ctrl+A, then Run.';
+  END IF;
+
   FOR v_row IN
     SELECT full_name, lower(trim(email)) AS email, program_title
       FROM trainee_roster
@@ -221,12 +250,25 @@ BEGIN
       CONTINUE;
     END IF;
 
-    -- Newest published posting first: the current intake, not an archived one.
+    -- Which posting? Three rules, in order, each one still unambiguous:
+    --   1. the title matches exactly, ignoring case and padding
+    --   2. one title contains the other (so "Community" finds
+    --      "Dream Academy - Community")
+    --   3. there is only one Trainee Posting in the whole table
+    -- Rule 3 is not a guess - with a single posting there is nothing to
+    -- confuse, and it stops a title that was retyped by hand from silently
+    -- leaving the trainee unplaced. The notice below prints the title that was
+    -- actually used, so a rule-3 match is visible rather than assumed.
     SELECT id, title, mentor_id
       INTO v_program
       FROM public.programs
      WHERE lower(trim(title)) = lower(trim(v_row.program_title))
-     ORDER BY (upper(status) = 'PUBLISHED') DESC, created_at DESC NULLS LAST
+        OR lower(title) LIKE '%' || lower(trim(v_row.program_title)) || '%'
+        OR lower(trim(v_row.program_title)) LIKE '%' || lower(title) || '%'
+        OR (SELECT COUNT(*) FROM public.programs) = 1
+     ORDER BY (lower(trim(title)) = lower(trim(v_row.program_title))) DESC,
+              (upper(status) = 'PUBLISHED') DESC,
+              created_at DESC NULLS LAST
      LIMIT 1;
 
     IF v_program.id IS NULL THEN

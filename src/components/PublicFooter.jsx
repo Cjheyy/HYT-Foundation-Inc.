@@ -23,7 +23,7 @@ export function PublicFooter() {
           </div>
 
           <div className="footer-section">
-            <h4 className="footer-title">Quick Links</h4>
+            <h2 className="footer-title">Quick Links</h2>
             <ul className="footer-links">
               <li><Link to="/about" onClick={handleLinkClick}>About Us</Link></li>
               <li><Link to="/programs" onClick={handleLinkClick}>Programs</Link></li>
@@ -34,7 +34,7 @@ export function PublicFooter() {
           </div>
 
           <div className="footer-section">
-            <h4 className="footer-title">Get Started</h4>
+            <h2 className="footer-title">Get Started</h2>
             <ul className="footer-links">
               <li><Link to="/register" onClick={handleLinkClick}>Create Account</Link></li>
               <li><Link to="/login" onClick={handleLinkClick}>Login</Link></li>
@@ -43,7 +43,7 @@ export function PublicFooter() {
           </div>
 
           <div className="footer-section">
-            <h4 className="footer-title">Contact</h4>
+            <h2 className="footer-title">Contact</h2>
             <ul className="footer-links">
               <li>Email: info@hyt-foundation.org</li>
               <li>Phone: +63 2 1234 5678</li>

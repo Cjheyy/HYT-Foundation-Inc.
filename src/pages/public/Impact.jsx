@@ -1,3 +1,4 @@
+import CircularCarousel from '../../components/CircularCarousel';
 import { Card } from '../../components/Card';
 import './Impact.css';
 
@@ -11,6 +12,27 @@ export function Impact() {
     { value: '20+', label: 'Communities Reached', icon: '🌍' }
   ];
 
+  // The ring turns with the figures themselves rather than with photographs:
+  // the numbers are the section. Each card is a live DOM node, which is why the
+  // carousel is asked for `curve={0}` - the bend is built from eight slices of
+  // an image, and a slice of a number is not a number.
+  //
+  // `title` is what the ring announces to a screen reader for each card.
+  const cards = stats.map(stat => ({
+    title: `${stat.value} ${stat.label}`,
+    content: (
+      <div className="impact-stat">
+        {/* Two of the six have no icon in the data. Rendering nothing lets the
+            number sit centred in those cards, as it does in the reference. */}
+        {stat.icon ? (
+          <span className="impact-stat__icon" aria-hidden="true">{stat.icon}</span>
+        ) : null}
+        <span className="impact-stat__value">{stat.value}</span>
+        <span className="impact-stat__label">{stat.label}</span>
+      </div>
+    )
+  }));
+
   return (
     <div className="impact-page">
       <section className="page-hero">
@@ -22,15 +44,55 @@ export function Impact() {
         </div>
       </section>
 
-      <section className="section">
+      <section className="section impact-showcase">
         <div className="container">
-          <div className="stats-grid-large">
-            {stats.map((stat, index) => (
-              <Card key={index} className="stat-card-large">
-                <div className="stat-icon">{stat.icon}</div>
-                <div className="stat-value-large">{stat.value}</div>
-                <div className="stat-label-large">{stat.label}</div>
-              </Card>
+          <div className="section-header">
+            <h2 className="section-title">By the Numbers</h2>
+            <p className="section-subtitle impact-showcase__hint">
+              Drag the ring, or focus it and use the arrow keys
+            </p>
+          </div>
+
+          <div className="impact-showcase__stage">
+            <CircularCarousel
+              items={cards}
+              preset="cylinder"
+              intro="rise"
+              cardWidth={300}
+              aspectRatio={1.4}
+              gap={30}
+              // No bend: the cards carry text, and the curve is made of image
+              // slices. A flat tile is the only honest way to show a number.
+              curve={0}
+              // Step, not drift: drifting leaves the ring parked between two
+              // cards, so the figures sit off-centre and are never quite still
+              // enough to read. Step always settles on a card.
+              autoplay="step"
+              interval={5}
+              speed={9}
+              captions={false}
+              cornerRadius={12}
+              // The back of a card is a plain card, not a black one, so the
+              // ring reads as paper rather than as glass.
+              innerShade={1}
+              // Cards fade into the band they sit on, not into black.
+              fadeColor="var(--surface-alt)"
+            />
+          </div>
+
+          {/* A six-card ring on a 390px screen projects each card to about
+              130px, which is a 17px number over an 8px label. The ring cannot
+              be made to fit - it always scales to its container - so under
+              768px the same cards are laid out as a plain grid instead. */}
+          <div className="impact-grid">
+            {stats.map(stat => (
+              <div key={stat.label} className="impact-stat">
+                {stat.icon ? (
+                  <span className="impact-stat__icon" aria-hidden="true">{stat.icon}</span>
+                ) : null}
+                <span className="impact-stat__value">{stat.value}</span>
+                <span className="impact-stat__label">{stat.label}</span>
+              </div>
             ))}
           </div>
         </div>

@@ -65,12 +65,30 @@ const MODAL_TITLES = {
  * the props rather than the element keeps the physics honest: matter-js reads
  * these same numbers when it builds the world, so the pills stay inside the
  * walls they are drawn inside.
+ *
+ * `spread` is derived from the viewport rather than stepped, because it decides
+ * how many pills fit on a row - and the row count is what the stage's headroom
+ * has to reserve. A spread that is too wide pushes a pill off the screen; one
+ * that is too narrow adds a third row, which on a phone costs more vertical
+ * space than the layout has to give. Two rows is the target at every width.
  */
 const folderSizeFor = (width) => {
-  if (width < 480) return { width: 168, height: 132, spread: 118, radius: 13 };
-  if (width < 768) return { width: 190, height: 142, spread: 136, radius: 14 };
-  if (width < 1100) return { width: 210, height: 152, spread: 168, radius: 15 };
-  return { width: 232, height: 164, spread: 200, radius: 16 };
+  const compact = width < 480;
+  const medium = width < 768;
+  const wide = width >= 1100;
+  return {
+    width: compact ? 168 : medium ? 190 : wide ? 232 : 210,
+    height: compact ? 132 : medium ? 142 : wide ? 164 : 152,
+    radius: compact ? 13 : medium ? 14 : wide ? 16 : 15,
+    spread: Math.max(96, Math.min(200, Math.floor((width - 40) / 2))),
+    // `lift` is the distance from the pills' anchor to the centre of the bottom
+    // row, so it has to clear half a pill (22px) or that row sits ON the folder
+    // flap instead of above it. It used to drop to 18 on a phone, which is
+    // exactly what happened.
+    lift: 26,
+    rowGap: compact ? 52 : 60,
+    colGap: compact ? 10 : 14
+  };
 };
 
 const useFolderSize = () => {
@@ -228,7 +246,9 @@ export function Contact() {
                 height={folderSize.height}
                 radius={folderSize.radius}
                 spread={folderSize.spread}
-                lift={26}
+                lift={folderSize.lift}
+                rowGap={folderSize.rowGap}
+                colGap={folderSize.colGap}
                 tilt={7}
                 flapAngle={32}
                 restAngle={15}
@@ -240,7 +260,10 @@ export function Contact() {
 
             <p className="contact-stage-hint">
               <span className={`contact-stage-dot ${status.isOpen ? 'is-open' : ''}`} aria-hidden="true" />
-              {status.headline} · {CONTACT.hours}
+              {/* The text is its own element so the dot can align to the FIRST
+                  line when the sentence wraps on a phone, instead of floating
+                  in the vertical middle of two lines. */}
+              <span>{status.headline} · {CONTACT.hours}</span>
             </p>
           </div>
         </div>

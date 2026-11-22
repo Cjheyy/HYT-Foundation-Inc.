@@ -11,6 +11,7 @@
     "@testing-library/user-event": "^13.5.0",
     "lucide-react": "^1.48.0",
     "matter-js": "^0.20.0",
+    "ogl": "^1.0.11",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-router-dom": "^7.18.3",
@@ -36,7 +37,10 @@
       "^swiper/react$": "<rootDir>/src/__mocks__/swiper-react.jsx",
       "^swiper/modules$": "<rootDir>/src/__mocks__/swiper-modules.jsx",
       "^swiper/css.*$": "<rootDir>/src/__mocks__/swiper-css.js"
-    }
+    },
+    "transformIgnorePatterns": [
+      "node_modules/(?!(ogl)/)"
+    ]
   },
   "eslintConfig": {
     "extends": [

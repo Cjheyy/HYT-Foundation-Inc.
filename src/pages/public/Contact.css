@@ -29,19 +29,28 @@
 
 .contact-stage-hint {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   gap: 7px;
   margin: 20px 0 0;
+  /* Wide enough for "Closed for the weekend · Monday - Friday: 9:00 AM - 5:00
+     PM" on one line at desktop sizes; the phone lets it wrap instead, and the
+     dot is anchored to the first line rather than to the middle of the block. */
+  max-width: 62ch;
   font-size: 13px;
+  line-height: 1.6;
   color: var(--muted-text);
+  text-align: left;
 }
 
 /* The same open/closed signal as the dialog, in miniature. Without it the line
    under the folder reads as static copy and nobody looks for the hours. */
 .contact-stage-dot {
+  flex: 0 0 auto;
   width: 7px;
   height: 7px;
+  /* Sits on the first line's baseline rather than the middle of the block. */
+  margin-top: 7px;
   border-radius: 50%;
   background: var(--muted-text);
 }
@@ -54,7 +63,11 @@
    stage has to reserve that air. Without the padding they rise into the
    paragraph above and read as an overflow bug rather than a lift. `overflow`
    is left visible on purpose: any ancestor that clips here decapitates the
-   cloud. */
+   cloud.
+   The figure is (lift + rowGap + half a pill) plus a little slack - the tallest
+   the cloud gets at two rows. See `folderSizeFor` for why two rows is the
+   target; the narrowest phones fall back to three, which is the one place the
+   padding goes back up. */
 .contact-folder-stage {
   display: flex;
   justify-content: center;
@@ -252,16 +265,31 @@
 }
 
 /* --- Responsive -------------------------------------------------------- */
+/* Headroom, matched to the cloud height `folderSizeFor` produces. */
+@media (max-width: 1024px) {
+  .contact-folder-stage {
+    padding: 124px 0 40px;
+  }
+}
+
 @media (max-width: 768px) {
   /* Less lift to reserve once the folder itself is smaller. */
   .contact-folder-stage {
-    padding: 112px 0 32px;
+    padding: 116px 0 32px;
   }
 }
 
 @media (max-width: 480px) {
   .contact-folder-stage {
-    padding: 96px 0 24px;
+    padding: 100px 0 24px;
+  }
+
+  /* Two lines are unavoidable here, so let the browser even them out instead
+     of leaving "PM" alone on the second line. */
+  .contact-stage-hint {
+    max-width: 100%;
+    font-size: 12.5px;
+    text-wrap: balance;
   }
 
   .contact-dialog-value {
@@ -280,6 +308,14 @@
 
   .contact-hours-list dd {
     text-align: left;
+  }
+}
+
+/* Below ~360px the pills only fit two to a row at the smallest type size, which
+   adds a third row - and the cloud grows by one rowGap. */
+@media (max-width: 360px) {
+  .contact-folder-stage {
+    padding: 140px 0 24px;
   }
 }
 

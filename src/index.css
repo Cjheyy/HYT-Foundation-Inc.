@@ -1879,17 +1879,11 @@ body {
 .feature-card {
   color: var(--dark-text);
 }
-.bento-cell {
-  color: var(--dark-text);
-}
 .thrusts-seam {
   color: var(--dark-text);
 }
 .seam-cta-link {
   --muted-text: var(--dark-text);
-  color: var(--dark-text);
-}
-.stats-section {
   color: var(--dark-text);
 }
 .gallery-item {
@@ -2294,10 +2288,8 @@ body {
 .card .strength-track { color: var(--dark-text); }
 .card .pending-approval-note { color: var(--dark-text); }
 .card .feature-card { color: var(--dark-text); }
-.card .bento-cell { color: var(--dark-text); }
 .card .thrusts-seam { color: var(--dark-text); }
 .card .seam-cta-link { color: var(--dark-text); }
-.card .stats-section { color: var(--dark-text); }
 .card .gallery-item { color: var(--dark-text); }
 .card .gallery-image { color: var(--dark-text); }
 .card .gallery-placeholder { color: var(--dark-text); }

@@ -48,19 +48,26 @@ export function Programs() {
       <section className="section">
         <div className="container">
           <div className="filters-section">
+            {/* A placeholder is not an accessible name. These three controls
+                have no visible label by design - the placeholder and the
+                "All ..." text carry the meaning on screen - so they get one
+                explicitly. */}
             <Input
               placeholder="Search programs..."
+              aria-label="Search programs"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
             <Select
               placeholder="All Categories"
+              aria-label="Filter by category"
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               options={PROGRAM_CATEGORIES}
             />
             <Select
               placeholder="All Thrusts"
+              aria-label="Filter by thrust"
               value={selectedThrust}
               onChange={(e) => setSelectedThrust(e.target.value)}
               options={HYT_THRUSTS}
@@ -93,7 +100,10 @@ export function Programs() {
                         {slots.isFull ? 'Full' : `${slots.available} slots remaining`}
                       </Badge>
                     </div>
-                    <h3 className="program-title">{program.title}</h3>
+                    {/* h2, not h3: the cards are the page's content and there is
+                        no section heading between them and the page title, so an
+                        h3 left the outline skipping a level. */}
+                    <h2 className="program-title">{program.title}</h2>
                     <p className="program-description">
                       {String(program.description || '').substring(0, 150)}{program.description?.length > 150 ? '...' : ''}
                     </p>
@@ -135,6 +145,7 @@ export function Programs() {
             <EmptyState
               icon="book"
               title="No Programs Found"
+              headingLevel={2}
               message="Try adjusting your filters or search terms"
             />
           )}

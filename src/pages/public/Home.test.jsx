@@ -126,55 +126,17 @@ describe('Home - the 8 HYT Thrusts (M2 "Seam")', () => {
   });
 });
 
-describe('Home - impact figures bento (B3)', () => {
-  const LABELS = [
-    'Youth Empowered',
-    'Partner Organizations',
-    'Opportunities Created',
-    'Completion Rate',
-  ];
-
-  test('renders the four figures with their labels', () => {
+describe('Home - the impact figures row is gone', () => {
+  test('no longer renders the four-figure strip or its footnote', () => {
     renderHome();
-    LABELS.forEach((label) => expect(screen.getByText(label)).toBeInTheDocument());
-  });
-
-  test('renders the real figures in order, each carrying its suffix', () => {
-    renderHome();
-
-    // getByText matches an element's *direct* text nodes only, so these find
-    // the span holding the digits - the "+"/"%" lives in a nested <em>, which
-    // is why the assertion is made on textContent.
-    expect(screen.getByText('500', { exact: true }).textContent).toBe('500+');
-    expect(screen.getByText('50', { exact: true }).textContent).toBe('50+');
-    expect(screen.getByText('100', { exact: true }).textContent).toBe('100+');
-    expect(screen.getByText('95', { exact: true }).textContent).toBe('95%');
-  });
-
-  test('keeps the explanatory note for the first figure', () => {
-    renderHome();
+    // The row was removed from the landing page on request. This is a guard
+    // against it drifting back in: the class, the section wrapper and the
+    // explanatory note should all be absent.
+    expect(countIn('bento-cell')).toBe(0);
+    expect(markup()).not.toContain('stats-section');
     expect(
-      screen.getByText(/young people who have completed at least one HYT programme/i)
-    ).toBeInTheDocument();
-  });
-
-  test('renders four equal cells with no size modifiers', () => {
-    renderHome();
-    expect(countIn('bento-cell')).toBe(4);
-    // The hero/wide bento modifiers are gone: with four figures they left one
-    // cell stranded on its own row. Uniform cells is the whole point now, so a
-    // regression that reintroduces either modifier should fail here.
-    expect(markup()).not.toContain('bento-hero');
-    expect(markup()).not.toContain('bento-wide');
-  });
-
-  test('drops the shared stat-card markup', () => {
-    // `.stats-grid` / `.stat-card` are also declared in Impact.css,
-    // Attendance.css and Dashboard.css, so reusing them here would collide
-    // across CRA's single global bundle.
-    renderHome();
-    expect(markup()).not.toContain('stats-grid');
-    expect(markup()).not.toContain('stat-card');
+      screen.queryByText(/young people who have completed at least one HYT programme/i)
+    ).toBeNull();
   });
 });
 

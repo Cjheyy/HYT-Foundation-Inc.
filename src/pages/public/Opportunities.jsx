@@ -52,13 +52,17 @@ export function Opportunities() {
       <section className="section">
         <div className="container">
           <div className="filters-section">
+            {/* Placeholder-only by design, so the accessible name is explicit -
+                a placeholder is not one. */}
             <Input
               placeholder="Search opportunities..."
+              aria-label="Search OJT postings"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
             <Select
               placeholder="All Thrusts"
+              aria-label="Filter by thrust"
               value={selectedThrust}
               onChange={(e) => setSelectedThrust(e.target.value)}
               options={HYT_THRUSTS}
@@ -93,7 +97,10 @@ export function Opportunities() {
                         {slots.isFull ? 'Full' : `${slots.available} slots`}
                       </Badge>
                     </div>
-                    <h3 className="opportunity-title">{opp.title}</h3>
+                    {/* h2, not h3: the cards are the page's content and there is
+                        no section heading between them and the page title, so an
+                        h3 left the outline skipping a level. */}
+                    <h2 className="opportunity-title">{opp.title}</h2>
                     <p className="opportunity-org">{opp.organization}</p>
                     <p className="opportunity-description">
                       {String(opp.description || '').substring(0, 120)}{opp.description?.length > 120 ? '...' : ''}
@@ -134,6 +141,7 @@ export function Opportunities() {
             <EmptyState
               icon="target"
               title="No OJT Postings Found"
+              headingLevel={2}
               message="Try adjusting your filters or search terms"
             />
           )}

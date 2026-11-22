@@ -10,7 +10,6 @@ import { HYT_THRUSTS } from '../../data/hytThrusts';
 import { useMagnetic } from '../../hooks/useMagnetic';
 import { useRevealOnScroll } from '../../hooks/useRevealOnScroll';
 import { isAdminRole } from '../../utils/roleTerms';
-import { CountUp } from '../../components/CountUp';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, EffectCoverflow, Pagination } from 'swiper/modules';
 import { GalleryModal } from '../../components/GalleryModal';
@@ -99,18 +98,6 @@ const RIBBON_IMPACT = [
   'Community',
   'Impact',
 ];
-
-// Impact figures. Kept as numbers (not pre-formatted strings) because the
-// bento counts them up - `suffix` carries the "+" / "%" and is rendered in its
-// own <em> so it can take the accent colour independently of the digits.
-const STATS = [
-  { value: 500, suffix: '+', label: 'Youth Empowered' },
-  { value: 50, suffix: '+', label: 'Partner Organizations' },
-  { value: 100, suffix: '+', label: 'Opportunities Created' },
-  { value: 95, suffix: '%', label: 'Completion Rate' },
-];
-
-const pad2 = (n) => String(n + 1).padStart(2, '0');
 
 export function Home() {
   const navigate = useNavigate();
@@ -553,32 +540,6 @@ export function Home() {
           </div>
         </Modal>
       )}
-
-      {/* Impact figures - one uniform row of four.
-          This was a bento: the first cell doubled in height and the last one
-          doubled in width. With only four figures that produced exactly one
-          stranded cell at tablet widths, and the uneven heights read as a
-          broken grid rather than as hierarchy. Equal cells now, 4 -> 2 -> 1. */}
-      <section className="section stats-section">
-        <div className="container">
-          <div className="bento-grid">
-            {STATS.map((stat, index) => (
-              <div key={stat.label} data-reveal className="bento-cell">
-                <div className="bento-index" aria-hidden="true">{pad2(index)}</div>
-                <div className="bento-value">
-                  <CountUp value={stat.value} suffix={stat.suffix} duration={1400} />
-                </div>
-                <div className="bento-label">{stat.label}</div>
-              </div>
-            ))}
-          </div>
-          {/* The note used to sit inside the hero cell. It belongs to the first
-              figure, so it stays a footnote to the whole row instead. */}
-          <p className="bento-note" data-reveal>
-            Youth Empowered counts young people who have completed at least one HYT programme.
-          </p>
-        </div>
-      </section>
 
       {/* Youth Journey */}
       <section className="section bg-white">
