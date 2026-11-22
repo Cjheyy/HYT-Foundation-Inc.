@@ -89,12 +89,12 @@ describe('Contact Us', () => {
     const { container } = render(<MemoryRouter><Contact /></MemoryRouter>);
     pick(container, 'Email Us');
 
-    expect(await screen.findByText('info@hyt-foundation.org')).toBeInTheDocument();
+    expect(await screen.findByText('talent.dreamacademy@gmail.com')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open in mail app' }))
-      .toHaveAttribute('href', 'mailto:info@hyt-foundation.org');
+      .toHaveAttribute('href', 'mailto:talent.dreamacademy@gmail.com');
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy address' }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('info@hyt-foundation.org'));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('talent.dreamacademy@gmail.com'));
     expect(await screen.findByText('Copied')).toBeInTheDocument();
   });
 
@@ -150,11 +150,11 @@ describe('Contact Us', () => {
     const { container } = render(<MemoryRouter><Contact /></MemoryRouter>);
     pick(container, 'Email Us');
 
-    expect(await screen.findByText('info@hyt-foundation.org')).toBeInTheDocument();
+    expect(await screen.findByText('talent.dreamacademy@gmail.com')).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
 
     await waitFor(() => {
-      expect(screen.queryByText('info@hyt-foundation.org')).not.toBeInTheDocument();
+      expect(screen.queryByText('talent.dreamacademy@gmail.com')).not.toBeInTheDocument();
     });
   });
 });

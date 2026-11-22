@@ -19,12 +19,12 @@ import './Contact.css';
  * two can never disagree about where the buildings are.
  */
 const CONTACT = {
-  email: 'info@hyt-foundation.org',
+  email: 'talent.dreamacademy@gmail.com',
   phone: '+63 2 1234 5678',
   // E.164, derived from the published number: +63 (PH) 2 (Metro Manila) 1234 5678.
   phoneHref: 'tel:+63212345678',
   hours: OFFICE_HOURS.label,
-  fallbackEmail: 'augosteeval@gmail.com'
+  fallbackEmail: 'talent.dreamacademy@gmail.com'
 };
 
 /**

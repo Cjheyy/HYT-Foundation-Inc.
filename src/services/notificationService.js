@@ -34,7 +34,7 @@ const PUBLIC_KEY = process.env.REACT_APP_EMAILJS_PUBLIC_KEY || 'TTj5Qz8wRgU4ouTV
 // Where a reply should land, and who the message appears to come from. These
 // mirror the contact addresses the foundation already publishes.
 const FROM_NAME = 'HYT Foundation';
-const REPLY_TO = 'info@hyt-foundation.org';
+const REPLY_TO = 'talent.dreamacademy@gmail.com';
 
 let initialised = false;
 const ensureInit = () => {
@@ -66,7 +66,7 @@ const buildPasswordChangedMessage = ({ fullName, email, changedAt }) => {
     '',
     'You can now sign in to the portal using your new password. For your security, the password you were given when the account was created no longer works.',
     '',
-    'If you did not make this change, please contact us immediately at info@hyt-foundation.org so we can secure your account.',
+    'If you did not make this change, please contact us immediately at talent.dreamacademy@gmail.com so we can secure your account.',
     '',
     'Thank you,',
     'HYT Foundation',

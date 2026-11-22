@@ -68,8 +68,8 @@ describe('ContactForm', () => {
 
   it('always offers the direct email address', () => {
     render(<ContactForm embedded />);
-    expect(screen.getByRole('link', { name: 'augosteeval@gmail.com' }))
-      .toHaveAttribute('href', 'mailto:augosteeval@gmail.com');
+    expect(screen.getByRole('link', { name: 'talent.dreamacademy@gmail.com' }))
+      .toHaveAttribute('href', 'mailto:talent.dreamacademy@gmail.com');
   });
 
   it('sends the typed values through EmailJS', async () => {

@@ -82,7 +82,7 @@ export function ContactForm({ embedded = false, onSent }) {
         from_email: formData.email,
         subject: formData.subject,
         message: formData.message,
-        to_email: 'augosteeval@gmail.com',
+        to_email: 'talent.dreamacademy@gmail.com',
         reply_to: formData.email
       };
 
@@ -101,7 +101,7 @@ export function ContactForm({ embedded = false, onSent }) {
       if (typeof onSent === 'function') onSent();
     } catch (error) {
       console.error('Email send error:', error);
-      toast.error('Failed to send message. Please try again or email us directly at augosteeval@gmail.com');
+      toast.error('Failed to send message. Please try again or email us directly at talent.dreamacademy@gmail.com');
     } finally {
       setLoading(false);
     }
@@ -171,8 +171,8 @@ export function ContactForm({ embedded = false, onSent }) {
 
       <div className="contact-alternative">
         <p>Or email us directly at:</p>
-        <a href="mailto:augosteeval@gmail.com" className="email-link">
-          augosteeval@gmail.com
+        <a href="mailto:talent.dreamacademy@gmail.com" className="email-link">
+          talent.dreamacademy@gmail.com
         </a>
       </div>
     </>

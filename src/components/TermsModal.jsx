@@ -155,9 +155,9 @@ export function TermsModal({ isOpen, onClose }) {
             If you have any questions about these Terms and Conditions, please contact us at:
           </p>
           <p>
-            <strong>Email:</strong> info@hyt-foundation.org<br />
+            <strong>Email:</strong> talent.dreamacademy@gmail.com<br />
             <strong>Phone:</strong> +63 2 1234 5678<br />
-            <strong>Address:</strong> Quezon City, Metro Manila, Philippines
+            <strong>Address:</strong> Quezon City &amp; San Juan, Metro Manila, Philippines
           </p>
         </section>
 

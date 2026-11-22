@@ -45,9 +45,9 @@ export function PublicFooter() {
           <div className="footer-section">
             <h2 className="footer-title">Contact</h2>
             <ul className="footer-links">
-              <li>Email: info@hyt-foundation.org</li>
+              <li>Email: talent.dreamacademy@gmail.com</li>
               <li>Phone: +63 2 1234 5678</li>
-              <li>Address: Quezon City, Metro Manila</li>
+              <li>Address: Quezon City &amp; San Juan, Metro Manila</li>
             </ul>
           </div>
         </div>
