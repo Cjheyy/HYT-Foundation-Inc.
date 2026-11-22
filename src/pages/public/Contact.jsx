@@ -30,9 +30,11 @@ const CONTACT = {
 /**
  * Google Maps by coordinates rather than by address text.
  *
- * The stored addresses are the ones the office recognises ("HYT Foundation
- * Building, Natividad, QC"), not postal addresses a geocoder is guaranteed to
- * resolve. A coordinate query always lands on the pin the geofence uses.
+ * The stored addresses are full postal addresses, but a geocoder resolves text
+ * by matching against its own index - a suite number inside a building name
+ * ("Suite 1004 Atlanta Center") is exactly the kind of string that lands on a
+ * neighbouring block. A coordinate query always lands on the pin the geofence
+ * uses, which is the point the visitor is trying to reach.
  */
 const mapsUrl = ({ latitude, longitude }) =>
   `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
@@ -323,7 +325,11 @@ export function Contact() {
               {OFFICE_LOCATIONS.map((office) => (
                 <li key={office.name} className="contact-office">
                   <span className="contact-office-name">{office.name}</span>
-                  <span className="contact-office-address">{office.address}</span>
+                  <span className="contact-office-address">
+                    {(office.addressLines || [office.address]).map((line) => (
+                      <span key={line} className="contact-office-address-line">{line}</span>
+                    ))}
+                  </span>
                   <a
                     className="contact-dialog-link"
                     href={mapsUrl(office)}

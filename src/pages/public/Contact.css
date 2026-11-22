@@ -164,8 +164,14 @@
   color: var(--dark-text);
 }
 
+/* The address arrives as lines, not as one run: "Suite 1004 Atlanta Center,
+   31 Annapolis St., Greenhills, 1502 San Juan City, Metro Manila" wraps into
+   an unreadable block in a narrow card if it is left to the browser. */
 .contact-office-address {
+  display: flex;
+  flex-direction: column;
   font-size: 13px;
+  line-height: 1.55;
   color: var(--muted-text);
 }
 

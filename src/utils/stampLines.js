@@ -109,9 +109,9 @@ export function formatMeters(value) {
 }
 
 /**
- * `HYT Foundation Building, Natividad, QC` -> `HYT Foundation Building`.
+ * `HYT Building, Natividad, Quezon City` -> `HYT Building`.
  *
- * The stored name is the full postal-ish string, which is far too long for a
+ * Some stored names are the full postal-ish string, which is far too long for a
  * stamp. The first comma-separated segment is the part that identifies the
  * site, and the rest is address detail nobody reads on a photo.
  */

@@ -44,8 +44,12 @@
  * client and a different one ("Atlanta Office") on the server, which is why the
  * same clock-in could read as two different sites depending on who rendered it.
  *
- * `address` keeps the postal detail for anything that needs it. Nothing reads
- * it today; it is here so the long form is not lost.
+ * `address` is the full postal address, and `addressLines` is the same address
+ * broken where a reader expects a break - building, street, barangay, city.
+ * Both are here because they answer different questions: `address` is one
+ * string for anything that stores or searches a site, `addressLines` is what
+ * the Contact page prints, where a single 90-character run is unreadable in a
+ * dialog card. Keep them in step; `address` is the joined lines.
  *
  * These coordinates are the authoritative centres. `supabaseService.clockIn`
  * imports this list rather than keeping its own copy, and the RPCs in Postgres
@@ -54,13 +58,23 @@
 export const OFFICE_LOCATIONS = [
   {
     name: 'HYT Building',
-    address: 'HYT Foundation Building, Natividad, QC',
+    address: '55 Natividad St., San Francisco del Monte, Brgy. Paltok, Quezon City, Philippines',
+    addressLines: [
+      '55 Natividad St., San Francisco del Monte',
+      'Brgy. Paltok, Quezon City',
+      'Philippines'
+    ],
     latitude: 14.642625282062204,
     longitude: 121.02453106633574
   },
   {
     name: 'Atlanta San Juan Building',
-    address: 'Atlanta Centre, San Juan',
+    address: 'Suite 1004 Atlanta Center, 31 Annapolis St., Greenhills, 1502 San Juan City, Metro Manila',
+    addressLines: [
+      'Suite 1004 Atlanta Center',
+      '31 Annapolis St., Greenhills',
+      '1502 San Juan City, Metro Manila'
+    ],
     latitude: 14.604736146553744,
     longitude: 121.05314663304407
   }

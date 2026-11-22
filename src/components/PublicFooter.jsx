@@ -47,7 +47,15 @@ export function PublicFooter() {
             <ul className="footer-links">
               <li>Email: talent.dreamacademy@gmail.com</li>
               <li>Phone: +63 2 1234 5678</li>
-              <li>Address: Quezon City &amp; San Juan, Metro Manila</li>
+              <li>
+                Address:
+                <br />
+                HYT Building — 55 Natividad St., San Francisco del Monte, Brgy.
+                Paltok, Quezon City
+                <br />
+                Atlanta San Juan Building — Suite 1004 Atlanta Center, 31
+                Annapolis St., Greenhills, 1502 San Juan City
+              </li>
             </ul>
           </div>
         </div>

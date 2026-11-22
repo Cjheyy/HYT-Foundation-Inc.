@@ -123,6 +123,27 @@ describe('Contact Us', () => {
     expect(screen.getByText('Atlanta San Juan Building')).toBeInTheDocument();
   });
 
+  it('prints the full postal address of each office, line by line', async () => {
+    const { container } = render(<MemoryRouter><Contact /></MemoryRouter>);
+    pick(container, 'Location');
+    await screen.findAllByRole('link', { name: 'Open in Google Maps' });
+
+    // The address is the one thing a visitor copies to send a letter or fill a
+    // form. It is asserted in full, and per line, because a single wrapped run
+    // is exactly the shape that lets a truncated address ship unnoticed.
+    const lines = Array.from(container.querySelectorAll('.contact-office-address-line'))
+      .map((node) => node.textContent);
+
+    expect(lines).toEqual([
+      '55 Natividad St., San Francisco del Monte',
+      'Brgy. Paltok, Quezon City',
+      'Philippines',
+      'Suite 1004 Atlanta Center',
+      '31 Annapolis St., Greenhills',
+      '1502 San Juan City, Metro Manila'
+    ]);
+  });
+
   it('shows the live open/closed status in the office hours dialog', async () => {
     const { container } = render(<MemoryRouter><Contact /></MemoryRouter>);
     pick(container, 'Office Hours');

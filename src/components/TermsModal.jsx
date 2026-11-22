@@ -157,7 +157,11 @@ export function TermsModal({ isOpen, onClose }) {
           <p>
             <strong>Email:</strong> talent.dreamacademy@gmail.com<br />
             <strong>Phone:</strong> +63 2 1234 5678<br />
-            <strong>Address:</strong> Quezon City &amp; San Juan, Metro Manila, Philippines
+            <strong>Address:</strong><br />
+            HYT Building — 55 Natividad St., San Francisco del Monte, Brgy.
+            Paltok, Quezon City, Philippines<br />
+            Atlanta San Juan Building — Suite 1004 Atlanta Center, 31 Annapolis
+            St., Greenhills, 1502 San Juan City, Metro Manila
           </p>
         </section>
 
