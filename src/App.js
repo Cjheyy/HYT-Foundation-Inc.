@@ -27,6 +27,7 @@ import { ForgotPassword } from './pages/public/ForgotPassword';
 import { ResetPassword } from './pages/public/ResetPassword';
 import { ChangePassword } from './pages/public/ChangePassword';
 import { AuthConfirm } from './pages/public/AuthConfirm';
+import { RecoveryRedirect } from './components/RecoveryRedirect';
 
 // Student pages
 import { StudentDashboard } from './pages/student/Dashboard';
@@ -119,6 +120,9 @@ function App() {
         <AppProvider>
           <BrowserRouter>
             <ScrollToTop />
+            {/* A reset link that lands anywhere other than /reset-password is
+                still a valid recovery session, so it gets moved to the form. */}
+            <RecoveryRedirect />
           <Routes>
           {/* Public Routes */}
           <Route path="/" element={<PublicLayout><Home /></PublicLayout>} />

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { supabase, SUPABASE_CONFIG_ERROR } from '../../config/supabase';
 import { useApp } from '../../context/AppContext';
 import {
@@ -20,6 +20,7 @@ import '../../components/Logo.css';
 
 export function ResetPassword() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { authStatus, recoveryUserId, signOut } = useApp();
   const [loading, setLoading] = useState(false);
   const [newPassword, setNewPassword] = useState('');
@@ -27,12 +28,35 @@ export function ResetPassword() {
   const [confirmTouched, setConfirmTouched] = useState(false);
   const [errors, setErrors] = useState({});
 
-  // The gate is the PASSWORD_RECOVERY event captured by AppContext, not "any
-  // session exists".  A normal signed-in session must not be able to change a
-  // password from this page, and an expired/reused link must not be masked by
-  // an unrelated live session.
-  const isChecking = authStatus === 'initializing';
-  const hasRecoverySession = Boolean(recoveryUserId);
+  // A reset link reaches this page in one of two shapes, and the project's
+  // Supabase email template can produce either:
+  //
+  //   implicit   /reset-password#access_token=...   the auth client consumes
+  //              the fragment itself and AppContext reports PASSWORD_RECOVERY,
+  //              so `recoveryUserId` is already set by the time we render.
+  //
+  //   token_hash /reset-password?token_hash=...     nothing is consumed
+  //              automatically; it has to be exchanged with verifyOtp().
+  //
+  // Only the first shape used to be understood. A perfectly valid token_hash
+  // link therefore fell straight through to "This reset link is no longer
+  // valid", which is exactly what makes the reset flow look broken. The token
+  // is now verified here, so both templates work.
+  const tokenHash = searchParams.get('token_hash') || searchParams.get('token');
+  const linkType = searchParams.get('type') || 'recovery';
+
+  const [localRecovery, setLocalRecovery] = useState(false);
+  const [linkError, setLinkError] = useState(null);
+  const [verifyingToken, setVerifyingToken] = useState(Boolean(tokenHash));
+  const verifiedRef = useRef(false);
+
+  // The gate is the PASSWORD_RECOVERY event captured by AppContext, or a
+  // token_hash that verified successfully on this page - not "any session
+  // exists".  A normal signed-in session must not be able to change a password
+  // from here, and an expired/reused link must not be masked by an unrelated
+  // live session.
+  const isChecking = authStatus === 'initializing' || verifyingToken;
+  const hasRecoverySession = Boolean(recoveryUserId) || localRecovery;
 
   const strength = calculatePasswordStrength(newPassword);
   const passwordsMatch = newPassword.length > 0 && newPassword === confirmPassword;
@@ -40,6 +64,49 @@ export function ResetPassword() {
   useEffect(() => {
     if (hasRecoverySession) setErrors({});
   }, [hasRecoverySession]);
+
+  // Exchange the token_hash for a session. Runs at most once per mount, and
+  // stands down immediately if AppContext already reported a recovery session
+  // (implicit link) so the token is never spent twice.
+  useEffect(() => {
+    if (!tokenHash || verifiedRef.current) return undefined;
+    if (recoveryUserId) {
+      setVerifyingToken(false);
+      return undefined;
+    }
+
+    verifiedRef.current = true;
+    let cancelled = false;
+
+    const verify = async () => {
+      if (!supabase) {
+        setLinkError(SUPABASE_CONFIG_ERROR || 'Password reset is unavailable right now.');
+        setVerifyingToken(false);
+        return;
+      }
+      try {
+        const { error } = await supabase.auth.verifyOtp({
+          token_hash: tokenHash,
+          type: linkType === 'recovery' ? 'recovery' : 'email'
+        });
+        if (cancelled) return;
+        if (error) {
+          setLinkError(describeAuthError(error));
+        } else {
+          setLocalRecovery(true);
+        }
+      } catch (verifyError) {
+        if (cancelled) return;
+        console.error('Password reset token verification failed:', verifyError);
+        setLinkError(describeAuthError(verifyError));
+      } finally {
+        if (!cancelled) setVerifyingToken(false);
+      }
+    };
+
+    verify();
+    return () => { cancelled = true; };
+  }, [tokenHash, linkType, recoveryUserId]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -137,7 +204,10 @@ export function ResetPassword() {
 
           <div className="auth-form">
             <div className="alert alert-error" role="alert">
-              Request a new link to choose a new password.
+              {/* When the token was rejected, say why: "expired" and "already
+                  used" are different problems, and a generic message sends
+                  people round the same loop again. */}
+              {linkError || 'Request a new link to choose a new password.'}
             </div>
             <Link to="/forgot-password" className="btn btn-primary" style={{ display: 'block', textAlign: 'center' }}>
               Request a new link
@@ -202,7 +272,7 @@ export function ResetPassword() {
             }}
             onBlur={() => setConfirmTouched(true)}
             error={errors.confirmPassword}
-            placeholder="Re-enter your password"
+            placeholder="Re-type your password"
             maxLength={PASSWORD_POLICY.maxLength}
             autoComplete="new-password"
             required

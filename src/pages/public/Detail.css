@@ -181,3 +181,98 @@
 .detail-sidebar .detail-mentor-note strong {
   font-weight: 700;
 }
+
+/* ---------------------------------------------------------------------------
+   Mentor card on the OJT posting detail page.
+
+   The mentor is the one person an applicant most wants to identify, so it gets
+   its own card above the description rather than a line buried in the sidebar.
+   Everything here reads from theme tokens so it holds up in dark mode.
+   --------------------------------------------------------------------------- */
+.mentor-card-body {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.mentor-avatar {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--tint-cool, var(--surface-alt));
+  border: 1px solid var(--border);
+  color: var(--info-text, var(--text));
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.mentor-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mentor-card-text {
+  min-width: 0;
+}
+
+.mentor-name {
+  margin: 0;
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--text);
+}
+
+.mentor-role-line {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.mentor-meta {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mentor-meta-label {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.mentor-expertise {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.mentor-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.mentor-empty {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+/* Below the sidebar breakpoint the avatar and text stack, so a narrow phone
+   does not squeeze the name into a two-character column. */
+@media (max-width: 560px) {
+  .mentor-card-body {
+    flex-direction: column;
+    gap: 12px;
+  }
+}

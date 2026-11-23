@@ -418,6 +418,39 @@ export const getMentorName = async (mentorId) => {
   }
 };
 
+/**
+ * The mentor's public card for a posting detail page.
+ *
+ * An applicant is not allowed to read another person's `users` row, so the
+ * handful of fields worth showing come from a SECURITY DEFINER function that
+ * returns only those fields, and only for a row whose role is MENTOR.
+ *
+ * Returns `{ id, fullName, department, specialization, expertise, profilePicture }`,
+ * or null when the id is empty, the account is not a mentor, or the function
+ * has not been created on this database yet. Callers must treat null as
+ * "no mentor information to show" and never invent a name.
+ */
+export const getMentorProfile = async (mentorId) => {
+  if (!mentorId) return null;
+  try {
+    const client = requireSupabase();
+    const { data, error } = await client.rpc('hyt_mentor_profile', { p_mentor_id: mentorId });
+    if (error || !data) return null;
+    const profile = typeof data === 'string' ? JSON.parse(data) : data;
+    if (!profile || !profile.fullName) return null;
+    return {
+      id: profile.id || mentorId,
+      fullName: profile.fullName,
+      department: profile.department || '',
+      specialization: profile.specialization || '',
+      expertise: Array.isArray(profile.expertise) ? profile.expertise.filter(Boolean) : [],
+      profilePicture: profile.profilePicture || ''
+    };
+  } catch (error) {
+    return null;
+  }
+};
+
 export const updateUser = async (userId, updates) => {
   const client = requireSupabase();
   const { data, error } = await client
@@ -1343,11 +1376,60 @@ export const applyToEventPosting = (eventId, userId) => applyToEvent('event', ev
  * the schema spell the same state differently ('Approved' vs 'APPROVED' vs
  * 'ACCEPTED').  The first value the CHECK constraint accepts wins.
  */
+/**
+ * Try the transactional approval path.
+ *
+ * Returns the updated row on success, or `null` when the function is not
+ * installed on this database so the caller can fall back to the read-then-write
+ * path below. Any other error - including "all slots are filled" - is re-thrown,
+ * because silently retrying a rejected approval would be worse than failing.
+ *
+ * The status CHECK constraint rejects values the table does not allow, and the
+ * caller passes several spellings, so a 23514 moves on to the next candidate
+ * exactly like the fallback path does.
+ */
+const tryAtomicApplicationStatus = async (applicationId, candidates) => {
+  const client = requireSupabase();
+  let lastConstraintError = null;
+
+  for (const status of candidates) {
+    const { data, error } = await client.rpc('hyt_accept_application', {
+      p_application_id: applicationId,
+      p_status: status
+    });
+
+    if (!error) return data || null;
+
+    const code = String(error.code || '');
+    const message = String(error.message || '');
+
+    // Function missing (migration not run) -> fall back quietly.
+    if (code === 'PGRST202' || code === '42883' || /could not find the function/i.test(message)) {
+      return null;
+    }
+    // Status value not allowed by the CHECK constraint -> try the next spelling.
+    if (code === '23514') {
+      lastConstraintError = error;
+      continue;
+    }
+    throw error;
+  }
+
+  if (lastConstraintError) throw lastConstraintError;
+  return null;
+};
+
 export const setApplicationStatus = async (applicationId, statuses) => {
   const client = requireSupabase();
   if (!applicationId) throw new Error('Missing application reference.');
   const candidates = (Array.isArray(statuses) ? statuses : [statuses]).filter(Boolean);
   if (candidates.length === 0) throw new Error('Missing target status.');
+
+  // Fast path: one transaction that locks the application AND the listing, so
+  // two admins clicking Approve at the same moment cannot both take the last
+  // slot. It also performs the slot adjustment itself.
+  const atomic = await tryAtomicApplicationStatus(applicationId, candidates);
+  if (atomic) return toCamelCase(atomic);
 
   const { data: application, error: readError } = await client
     .from('applications')

@@ -200,3 +200,58 @@
     right: -6px;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Categorised panel.
+
+   The panel used to be one flat list, which meant a published event and a
+   returned daily report competed for the same three visible rows. Each category
+   now gets a small caption, and the whole stack scrolls as one so a long
+   Events section cannot push the action items off the bottom.
+   --------------------------------------------------------------------------- */
+.attention-sections {
+  max-height: min(60vh, 460px);
+  overflow-y: auto;
+  padding-bottom: 4px;
+}
+
+.attention-section + .attention-section {
+  border-top: 1px solid var(--border, rgba(229, 231, 235, 0.8));
+}
+
+.attention-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 14px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Inside a section the list no longer needs its own scrollbar. */
+.attention-section .attention-list {
+  max-height: none;
+  overflow: visible;
+  padding-top: 2px;
+}
+
+/* An announcement the user has not opened yet reads stronger than one they
+   have. The dot is the only difference, so the row stays the same height. */
+.attention-item.is-unread .attention-item-title {
+  font-weight: 700;
+}
+
+.attention-item.is-unread .attention-item-title::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--primary, #2563EB);
+  vertical-align: middle;
+}

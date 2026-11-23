@@ -199,6 +199,19 @@
   outline-offset: 2px;
 }
 
+/* Home is outlined (2px border) while Dashboard is solid (no border).  With
+   border-box that made the outline 4px taller, so the two never sat level.
+   Give the solid button the same transparent border and pin both to one
+   height/padding. */
+.header-actions .btn-sm {
+  min-height: 40px;
+  padding: 0 18px;
+}
+
+.header-actions .btn-primary.btn-sm {
+  border: 2px solid transparent;
+}
+
 @keyframes slideDown {
   from {
     opacity: 0;

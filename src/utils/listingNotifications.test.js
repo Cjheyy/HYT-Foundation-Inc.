@@ -96,12 +96,15 @@ describe('buildListingNotifications', () => {
     expect(items[0]).toMatchObject({
       id: 'listing-o1',
       listingId: 'o1',
+      // The kind drives which section the panel files this under, so it is part
+      // of the contract now rather than only the human-readable title.
+      kind: 'opportunity',
+      categoryLabel: 'OJT Postings',
       icon: 'target',
       to: '/student/opportunities',
       tone: 'success'
     });
     expect(items[0].title).toContain('Backend Intern');
-    expect(items[0].title).toContain('OJT posting');
     expect(items[0].detail).toContain('Software Engineer');
   });
 

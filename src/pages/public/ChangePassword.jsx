@@ -75,7 +75,7 @@ export function ChangePassword() {
       nextErrors.newPassword = validation.message;
     }
     if (!confirmPassword) {
-      nextErrors.confirmPassword = 'Re-enter the new password';
+      nextErrors.confirmPassword = 'Re-type the new password';
     } else if (newPassword !== confirmPassword) {
       nextErrors.confirmPassword = 'The two passwords do not match';
     }
@@ -251,7 +251,7 @@ export function ChangePassword() {
             }}
             onBlur={() => setConfirmTouched(true)}
             error={errors.confirmPassword}
-            placeholder="Re-enter your password"
+            placeholder="Re-type your password"
             maxLength={PASSWORD_POLICY.maxLength}
             autoComplete="new-password"
             required

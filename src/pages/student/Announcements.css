@@ -189,6 +189,43 @@
   background: rgba(213, 113, 86, 0.06);
 }
 
+.announcements-page .announcements-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.announcements-page .announcements-page-btn {
+  padding: 9px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--dark-text);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.announcements-page .announcements-page-btn:not(:disabled):hover {
+  border-color: var(--primary-orange);
+  color: var(--primary-orange);
+  background: rgba(213, 113, 86, 0.06);
+}
+
+.announcements-page .announcements-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.announcements-page .announcements-page-info {
+  font-size: 13px;
+  color: var(--muted-text);
+}
+
 @media (max-width: 640px) {
   .announcements-page .announcements-toolbar {
     flex-direction: column;

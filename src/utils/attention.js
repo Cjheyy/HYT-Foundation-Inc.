@@ -55,8 +55,17 @@ export const getPublishedAnnouncements = (state) =>
     (announcement) => normalizeStatus(announcement.status) === 'PUBLISHED'
   );
 
+/* General and event notices are the announcements that count as "unread
+   announcements" for the sidebar badge. Opportunity announcements are
+   catalogue notifications now, so counting them here would point the badge at
+   a list that no longer shows them. */
 export const getUnreadAnnouncements = (state, readIds = new Set()) =>
-  getPublishedAnnouncements(state).filter((announcement) => !readIds.has(announcement.id));
+  getPublishedAnnouncements(state)
+    .filter((announcement) => {
+      const category = String(announcement.category || '').trim().toLowerCase();
+      return !category || category === 'general' || category === 'events';
+    })
+    .filter((announcement) => !readIds.has(announcement.id));
 
 /**
  * Counts for the sidebar badges.

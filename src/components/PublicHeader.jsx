@@ -70,6 +70,9 @@ export function PublicHeader() {
     };
   }, [mobileMenuOpen]);
 
+  /* A logged-in visitor on the public site still needs a way back to their
+     portal. The dashboard lives at a different path per role, so the header
+     asks the role and navigates to the matching one. */
   const goToDashboard = () => {
     closeMenu();
     const role = normalizeRole(currentUser.role);
@@ -144,7 +147,12 @@ export function PublicHeader() {
                   >
                     Home
                   </Link>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={goToDashboard}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={goToDashboard}
+                    title="Go to your dashboard"
+                  >
                     Dashboard
                   </button>
                 </>

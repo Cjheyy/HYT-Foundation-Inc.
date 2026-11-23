@@ -160,9 +160,6 @@ export function StudentLayout({ children, nav = STUDENT_NAV, basePath = '/studen
             <Link to="/" className="portal-header-btn" title="Visit the public home page">
               <Icon name="home" size={15} /><span>Home</span>
             </Link>
-            <Link to={`${basePath}/dashboard`} className="portal-header-btn primary" title="Back to dashboard">
-              <Icon name="dashboard" size={15} /><span>Dashboard</span>
-            </Link>
             <AttentionCenter basePath={basePath} />
             <ThemeToggle />
           </div>

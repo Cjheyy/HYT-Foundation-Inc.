@@ -153,9 +153,6 @@ export function AdminLayout({ children }) {
             <Link to="/" className="portal-header-btn" title="Visit the public home page">
               <Icon name="home" size={15} /><span>Home</span>
             </Link>
-            <Link to="/admin/dashboard" className="portal-header-btn primary" title="Back to admin dashboard">
-              <Icon name="dashboard" size={15} /><span>Dashboard</span>
-            </Link>
           </div>
         </header>
 

@@ -10,12 +10,19 @@
  * broadcasts on a window event to re-render both.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createRemoteReads } from './notificationReads';
 
 const STORAGE_PREFIX = 'hyt:announcement-reads:';
 const CHANGE_EVENT = 'hyt:announcement-reads-changed';
 // Announcements are a small, slowly-growing set; a cap keeps a long-lived
 // browser profile from accumulating an unbounded id list.
 const MAX_STORED_IDS = 500;
+
+// Receipts are mirrored to public.notification_reads so "Mark all read" holds
+// after a refresh and follows the account to another device. The localStorage
+// copy stays as the instant-paint cache, and as the whole answer on a
+// deployment that has not run the notification migration.
+const remote = createRemoteReads('announcement:');
 
 const subscribers = new Set();
 let memoryStore = {};
@@ -87,7 +94,38 @@ const persist = (userId, ids) => {
   const unique = Array.from(new Set((ids || []).filter(Boolean))).slice(-MAX_STORED_IDS);
   writeRaw(userId, JSON.stringify(unique));
   notify(userId);
+  // Mirror to the database. Best-effort and not awaited: the badge has to move
+  // the moment the button is pressed, and a failed write must not roll the UI
+  // back. The next load re-merges whatever actually landed.
+  try {
+    remote.save(userId, unique);
+  } catch (error) {
+    /* receipts are best-effort; never surface this to the user */
+  }
   return unique;
+};
+
+/**
+ * Merge this account's database receipts into the local cache.
+ *
+ * One direction only: a key the database has never seen stays unread, which is
+ * the right answer for a browser that has never opened the portal.
+ */
+const hydrateFromRemote = async (userId) => {
+  if (!userId) return;
+  let keys = [];
+  try {
+    keys = await remote.load(userId);
+  } catch (error) {
+    return;
+  }
+  if (!Array.isArray(keys) || keys.length === 0) return;
+
+  const existing = getReadAnnouncementIds(userId);
+  const merged = Array.from(new Set([...existing, ...keys]));
+  if (merged.length === existing.length) return;
+  writeRaw(userId, JSON.stringify(merged.slice(-MAX_STORED_IDS)));
+  notify(userId);
 };
 
 export function markAnnouncementRead(userId, announcementId) {
@@ -112,6 +150,9 @@ export function useAnnouncementReads(userId) {
 
   useEffect(() => {
     setIds(getReadAnnouncementIds(userId));
+    // Paint from cache first, then merge in anything this account marked read
+    // on another device.
+    hydrateFromRemote(userId);
 
     const sync = (detail) => {
       if (detail?.userId && userId && detail.userId !== userId) return;

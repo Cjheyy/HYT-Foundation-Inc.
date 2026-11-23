@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { Badge } from '../../components/Badge';
 import { formatDate } from '../../utils/helpers';
 import { isAdminRole } from '../../utils/roleTerms';
-import { isEventActive, applyToOpportunity, getEventSlotState, applicationReleasesSlot, getMentorName } from '../../services/supabaseService';
+import { isEventActive, applyToOpportunity, getEventSlotState, applicationReleasesSlot, getMentorProfile } from '../../services/supabaseService';
 import { DASHBOARD_DATA_CHANGED_EVENT } from '../../components/AdminDashboardMetrics';
 import { showToast } from '../../utils/notifications';
 import './Detail.css';
@@ -50,21 +50,27 @@ export function OpportunityDetail() {
    * The mentor assigned to this posting.
    *
    * Read off the posting row, never chosen by the applicant - the assignment
-   * belongs to the posting and the student has no say in it. The name comes
-   * from a one-field RPC because a student cannot read another person's
-   * `users` row; when that RPC is missing the line simply does not render.
+   * belongs to the posting and the student has no say in it. The card is filled
+   * from a narrow SECURITY DEFINER function because an applicant cannot read
+   * another person's `users` row; when that function is missing the card falls
+   * back to the plain "no mentor assigned" state rather than inventing a name.
    */
   const assignedMentorId = opportunity?.mentorId || opportunity?.mentor_id || '';
-  const [mentorName, setMentorName] = useState('');
+  const [mentor, setMentor] = useState(null);
+  const [mentorLoading, setMentorLoading] = useState(Boolean(assignedMentorId));
 
   useEffect(() => {
     let active = true;
     if (!assignedMentorId) {
-      setMentorName('');
+      setMentor(null);
+      setMentorLoading(false);
       return () => { active = false; };
     }
-    getMentorName(assignedMentorId).then((name) => {
-      if (active) setMentorName(name || '');
+    setMentorLoading(true);
+    getMentorProfile(assignedMentorId).then((profile) => {
+      if (!active) return;
+      setMentor(profile);
+      setMentorLoading(false);
     });
     return () => { active = false; };
   }, [assignedMentorId]);
@@ -158,6 +164,61 @@ export function OpportunityDetail() {
               <p className="detail-org">{opportunity.organization}</p>
             </div>
 
+            {/* Who will actually supervise this placement. The mentor is set on
+                the posting by HYT Foundation, so this is the real assignment
+                rather than a suggestion. Rendered as its own card so an
+                applicant can find it without reading the whole sidebar. */}
+            <Card className="mentor-card">
+              <h2 className="section-title">Your Mentor</h2>
+
+              {mentorLoading ? (
+                <p className="mentor-empty">Loading mentor details...</p>
+              ) : mentor ? (
+                <div className="mentor-card-body">
+                  <div className="mentor-avatar" aria-hidden="true">
+                    {mentor.profilePicture ? (
+                      <img src={mentor.profilePicture} alt="" loading="lazy" />
+                    ) : (
+                      <span>{mentor.fullName.trim().charAt(0).toUpperCase()}</span>
+                    )}
+                  </div>
+
+                  <div className="mentor-card-text">
+                    <p className="mentor-name">{mentor.fullName}</p>
+                    <p className="mentor-role-line">
+                      {[mentor.specialization, mentor.department].filter(Boolean).join(' · ')
+                        || 'Mentor, HYT Foundation'}
+                    </p>
+
+                    {mentor.department && (
+                      <p className="mentor-meta">
+                        <span className="mentor-meta-label">Department</span>
+                        <span>{mentor.department}</span>
+                      </p>
+                    )}
+
+                    {mentor.expertise.length > 0 && (
+                      <div className="mentor-expertise">
+                        {mentor.expertise.slice(0, 4).map((tag) => (
+                          <Badge key={tag} color="blue">{tag}</Badge>
+                        ))}
+                      </div>
+                    )}
+
+                    <p className="mentor-note">
+                      This posting places you under {mentor.fullName}. The mentor is
+                      set by HYT Foundation and cannot be changed from this form.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <p className="mentor-empty">
+                  No mentor has been assigned to this posting yet. HYT Foundation
+                  assigns one before you start, so this will be updated.
+                </p>
+              )}
+            </Card>
+
             <Card>
               <h2 className="section-title">About This Opportunity</h2>
               <p className="detail-description">
@@ -231,22 +292,7 @@ export function OpportunityDetail() {
                   <span className="info-label">Application Deadline</span>
                   <span className="info-value">{formatDate(opportunity.applicationDeadline)}</span>
                 </div>
-                <div className="info-item">
-                  <span className="info-label">Assigned Mentor</span>
-                  <span className="info-value">
-                    {mentorName || (assignedMentorId ? 'Assigned - name unavailable' : 'Not assigned yet')}
-                  </span>
-                </div>
               </div>
-
-              {/* Shown before the button, so the applicant knows who they are
-                  being placed with before they commit. */}
-              {mentorName && (
-                <p className="detail-mentor-note">
-                  This posting places you under <strong>{mentorName}</strong>. The
-                  mentor is set by HYT Foundation and cannot be changed from this form.
-                </p>
-              )}
 
               <Button
                 onClick={handleApply}

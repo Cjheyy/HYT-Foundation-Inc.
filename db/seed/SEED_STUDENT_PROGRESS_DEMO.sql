@@ -68,6 +68,7 @@ DECLARE
   v_status    TEXT;
   v_entries   JSONB;
   v_mentor    UUID;
+  v_posting   UUID;
 BEGIN
   FOR v_student IN
     SELECT * FROM (VALUES
@@ -201,7 +202,16 @@ BEGIN
         )
       );
 
-      v_status := CASE WHEN v_day < 2 THEN 'PENDING' ELSE 'APPROVED' END;
+      -- The last two days stay pending so the mentor has something to review -
+      -- EXCEPT for a fully completed account. A 100% OJT with two reports the
+      -- mentor never signed off is a contradiction: the dashboard says
+      -- "Completed" while the review queue says otherwise. So a 100% student
+      -- gets every report approved.
+      v_status := CASE
+        WHEN v_student.pct >= 1 THEN 'APPROVED'
+        WHEN v_day < 2 THEN 'PENDING'
+        ELSE 'APPROVED'
+      END;
 
       -- A `WHERE NOT EXISTS` rather than `ON CONFLICT`: it depends only on the
       -- day being unique, not on the name of the constraint that enforces it.
@@ -237,6 +247,34 @@ BEGIN
        WHERE upper(role) = 'MENTOR' ORDER BY created_at LIMIT 1;
       IF v_mentor IS NOT NULL THEN
         UPDATE public.users SET mentor_id = v_mentor WHERE id = v_id;
+      END IF;
+    END IF;
+
+    -- An approved application to a real OJT posting.
+    --
+    -- The clock-in gate (`hasApprovedPlacement`) and the dashboard's posting
+    -- card both read this row, so an account with hours but no placement looks
+    -- complete on paper and unplaced in the portal. Only inserted when the
+    -- student has no OJT application at all, and skipped entirely when the
+    -- database has no published posting to point at - a fabricated posting
+    -- would be worse than no posting.
+    IF NOT EXISTS (
+      SELECT 1 FROM public.applications a
+       WHERE a.user_id = v_id AND a.opportunity_id IS NOT NULL
+    ) THEN
+      v_posting := NULL;
+      SELECT id INTO v_posting
+        FROM public.opportunities
+       WHERE upper(status) = 'PUBLISHED'
+       ORDER BY created_at
+       LIMIT 1;
+
+      IF v_posting IS NOT NULL THEN
+        INSERT INTO public.applications (
+          user_id, opportunity_id, type, status, applied_at, reviewed_at
+        ) VALUES (
+          v_id, v_posting, 'opportunity', 'Approved', now(), now()
+        );
       END IF;
     END IF;
 

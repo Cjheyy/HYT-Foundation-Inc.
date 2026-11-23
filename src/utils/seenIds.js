@@ -34,7 +34,8 @@ const hasLocalStorage = () => {
 export function createSeenStore({
   prefix,
   changeEvent,
-  max = 500
+  max = 500,
+  remote = null
 }) {
   const storageKey = (userId) => `${prefix}${userId || 'anonymous'}`;
 
@@ -94,7 +95,39 @@ export function createSeenStore({
     const unique = Array.from(new Set((ids || []).filter(Boolean))).slice(-max);
     writeRaw(userId, JSON.stringify(unique));
     notify(userId);
+    // Mirror to the database when a remote adapter is configured. Deliberately
+    // fire-and-forget: the badge has to move the instant the button is pressed,
+    // and a failed write must not roll the UI back. The next load re-merges
+    // whatever actually landed.
+    if (remote && typeof remote.save === 'function') {
+      try {
+        remote.save(userId, unique);
+      } catch (error) {
+        /* receipts are best-effort; never surface this to the user */
+      }
+    }
     return unique;
+  };
+
+  /**
+   * Pull the database's receipts for this user and merge them into the local
+   * cache. Read-only in the other direction: a key the database has never seen
+   * is left unread, which is the correct answer for a fresh browser.
+   */
+  const hydrateFromRemote = async (userId) => {
+    if (!remote || typeof remote.load !== 'function' || !userId) return;
+    let keys = [];
+    try {
+      keys = await remote.load(userId);
+    } catch (error) {
+      return;
+    }
+    if (!Array.isArray(keys) || keys.length === 0) return;
+
+    const merged = Array.from(new Set([...getSeenIds(userId), ...keys]));
+    if (merged.length === getSeenIds(userId).length) return;
+    writeRaw(userId, JSON.stringify(merged.slice(-max)));
+    notify(userId);
   };
 
   const markSeen = (userId, id) => {
@@ -115,6 +148,9 @@ export function createSeenStore({
 
     useEffect(() => {
       setIds(getSeenIds(userId));
+      // Merge in whatever this account marked read on another device. The
+      // local cache paints first so there is no empty frame while it loads.
+      hydrateFromRemote(userId);
 
       const sync = (detail) => {
         if (detail?.userId && userId && detail.userId !== userId) return;

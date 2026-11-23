@@ -143,9 +143,6 @@ export function TraineeLayout({ children }) {
             <Link to="/" className="portal-header-btn" title="Visit the public home page">
               <Icon name="home" size={15} /><span>Home</span>
             </Link>
-            <Link to="/trainee/dashboard" className="portal-header-btn primary" title="Back to dashboard">
-              <Icon name="dashboard" size={15} /><span>Dashboard</span>
-            </Link>
             <AttentionCenter basePath="/trainee" />
             <ThemeToggle />
           </div>

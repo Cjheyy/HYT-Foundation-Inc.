@@ -28,7 +28,8 @@ import {
   getSettings,
   getAttendanceLogs,
   getOtRequests,
-  cleanupExpiredEvents
+  cleanupExpiredEvents,
+  normalizeRole
 } from '../services/supabaseService';
 
 const AppContext = createContext();
@@ -775,6 +776,44 @@ export function AppProvider({ children }) {
     // endLocalSession is stable; state.currentUser.id is the subscription key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.currentUser?.id]);
+
+  /**
+   * Keep every OTHER person's profile row in step, for the screens that manage
+   * people.
+   *
+   * The subscription above is filtered to the signed-in user, so it never sees
+   * a mentor renaming themselves. That is why the admin Mentor list kept
+   * showing the old name until a manual refresh: the row in `state.users` was
+   * simply never updated. The reducer's UPDATE_USER already patches
+   * `state.users` in place, so forwarding the broadcast is all that is needed.
+   *
+   * Only administrators and mentors carry people-management screens, so the
+   * channel is not opened for students and trainees - it would be traffic with
+   * nothing on the other end.
+   */
+  useEffect(() => {
+    const role = normalizeRole(state.currentUser?.role);
+    const needsRoster = ['ADMIN', 'MENTOR'].includes(role);
+    if (!supabase || !needsRoster) return undefined;
+
+    let mounted = true;
+    const channel = supabase
+      .channel('roster_updates')
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'users' },
+        (payload) => {
+          if (!mounted || !payload?.new?.id) return;
+          dispatch({ type: 'UPDATE_USER', payload: toCamelCase(payload.new) });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      mounted = false;
+      supabase.removeChannel(channel);
+    };
+  }, [state.currentUser?.role]);
 
   // Postings must appear ON TIME, with no manual refresh.  Publishing a program,
   // an event or an opportunity writes to `programs` / `events` /

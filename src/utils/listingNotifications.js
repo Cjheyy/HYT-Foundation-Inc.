@@ -39,6 +39,7 @@ import { isTraineeRole } from './roleTerms';
 import { getListingPosition } from './experience';
 import { formatRelativeTime } from './helpers';
 import { createSeenStore } from './seenIds';
+import { createRemoteReads } from './notificationReads';
 
 /** How long a listing keeps counting as "new". */
 export const NEW_LISTING_WINDOW_DAYS = 14;
@@ -48,7 +49,10 @@ export const MAX_LISTING_NOTIFICATIONS = 3;
 
 export const listingReads = createSeenStore({
   prefix: 'hyt:listing-seen:',
-  changeEvent: 'hyt:listing-seen-changed'
+  changeEvent: 'hyt:listing-seen-changed',
+  // Mirrored to public.notification_reads under the `listing:` key prefix, so a
+  // listing acknowledged on one device stays acknowledged on the next.
+  remote: createRemoteReads('listing:')
 });
 
 export const useListingReads = listingReads.useSeenIds;
@@ -56,18 +60,21 @@ export const useListingReads = listingReads.useSeenIds;
 const KINDS = {
   event: {
     label: 'event',
+    categoryLabel: 'Events',
     icon: 'calendar',
     path: 'events',
     audience: 'all'
   },
   opportunity: {
     label: 'OJT posting',
+    categoryLabel: 'OJT Postings',
     icon: 'target',
     path: 'opportunities',
     audience: 'ojt'
   },
   program: {
     label: 'Trainee program',
+    categoryLabel: 'Programs',
     icon: 'book',
     path: 'programs',
     audience: 'trainee'
@@ -147,16 +154,27 @@ export function buildListingNotifications({
   const reference = toDate(now) || new Date();
   const cutoff = reference.getTime() - NEW_LISTING_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
-  return getVisibleListings(state, role)
-    .filter(({ id, postedAt }) => {
-      if (seenIds.has(id)) return false;
-      // A listing with no timestamp at all cannot be called "new" honestly, but
-      // it also cannot be called old - so it is announced once and then marked
-      // seen like any other.
-      if (!postedAt) return true;
-      return postedAt.getTime() >= cutoff;
+  const fresh = getVisibleListings(state, role).filter(({ id, postedAt }) => {
+    if (seenIds.has(id)) return false;
+    // A listing with no timestamp at all cannot be called "new" honestly, but
+    // it also cannot be called old - so it is announced once and then marked
+    // seen like any other.
+    if (!postedAt) return true;
+    return postedAt.getTime() >= cutoff;
+  });
+
+  // The cap is applied per category, not across the whole list. A single busy
+  // week of events used to push every OJT posting out of the bell, which is the
+  // one category an intern actually needs.
+  const perKindCount = new Map();
+
+  return fresh
+    .filter(({ kind }) => {
+      const used = perKindCount.get(kind) || 0;
+      if (used >= MAX_LISTING_NOTIFICATIONS) return false;
+      perKindCount.set(kind, used + 1);
+      return true;
     })
-    .slice(0, MAX_LISTING_NOTIFICATIONS)
     .map(({ id, kind, listing, postedAt }) => {
       const meta = KINDS[kind];
       const position = getListingPosition(listing);
@@ -167,9 +185,13 @@ export function buildListingNotifications({
       return {
         id: `listing-${id}`,
         listingId: id,
+        // `kind` lets the panel group these into their own sections instead of
+        // one undifferentiated stream of "new listing" rows.
+        kind,
+        categoryLabel: meta.categoryLabel,
         tone: 'success',
         icon: meta.icon,
-        title: `New ${meta.label} - ${listing.title || 'Untitled'}`,
+        title: listing.title || 'Untitled',
         detail: detail || 'Open the catalogue to read the details',
         to: `${basePath}/${meta.path}`
       };
