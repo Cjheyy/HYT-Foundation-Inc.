@@ -10,6 +10,11 @@ import { LiveTimeTracker } from '../../components/LiveTimeTracker';
 import { Skeleton } from '../../components/Skeleton';
 import { AttendanceStepper } from '../../components/AttendanceStepper';
 import {
+  AttendancePhoto,
+  AttendanceLocation,
+  AttendancePhotoViewer
+} from '../../components/AttendanceEvidence';
+import {
   getAttendanceLogs,
   getApplications,
   getUserById,
@@ -163,6 +168,10 @@ export function AttendanceNew() {
   // so an off-site attempt is refused without asking for a selfie first.
   const [cameraAction, setCameraAction] = useState(null);
   const [pendingCoordinates, setPendingCoordinates] = useState(null);
+  // The photo currently open full size, as `{ url, label }`. Rendered at the
+  // page root: the cards lift on hover, and a fixed overlay inside a
+  // transformed card would be clipped to the card instead of the window.
+  const [photoViewer, setPhotoViewer] = useState(null);
   const [showOtForm, setShowOtForm] = useState(false);
   const [otFormData, setOtFormData] = useState({ requestedHours: '', reason: '' });
   const [otErrors, setOtErrors] = useState({});
@@ -941,6 +950,39 @@ export function AttendanceNew() {
                   </div>
                 </div>
 
+                {/* The evidence behind today's record: the two frames the
+                    camera captured and the site the server matched. Shown as
+                    soon as either exists, so a trainee can confirm what they
+                    filed instead of trusting a time with no picture. */}
+                <div className="today-evidence">
+                  <div className="today-evidence-item">
+                    <span className="today-evidence-label">Clock-in photo</span>
+                    <AttendancePhoto
+                      path={todayAttendance.photoInPath}
+                      label="Clock-in photo"
+                      onOpen={setPhotoViewer}
+                    />
+                    <span className="today-evidence-time">
+                      {todayAttendance.timeIn ? formatTime(todayAttendance.timeIn) : '--:--'}
+                    </span>
+                  </div>
+                  <div className="today-evidence-item">
+                    <span className="today-evidence-label">Clock-out photo</span>
+                    <AttendancePhoto
+                      path={todayAttendance.photoOutPath}
+                      label="Clock-out photo"
+                      onOpen={setPhotoViewer}
+                    />
+                    <span className="today-evidence-time">
+                      {todayAttendance.timeOut ? formatTime(todayAttendance.timeOut) : '--:--'}
+                    </span>
+                  </div>
+                  <div className="today-evidence-item">
+                    <span className="today-evidence-label">Location</span>
+                    <AttendanceLocation log={todayAttendance} />
+                  </div>
+                </div>
+
                 {pendingClockIn && (
                   <div className="attendance-notice pending-notice">
                     <strong>Clock-in request submitted. Waiting for Admin approval.</strong>
@@ -1079,8 +1121,52 @@ export function AttendanceNew() {
             {attendanceHistory.length > 0 ? (
               <div className="table-responsive">
                 <table className="data-table">
-                  <thead><tr><th>Date</th><th>Time In</th><th>Time Out</th><th>Hours</th><th>Status</th><th>Admin note</th></tr></thead>
-                  <tbody>{attendanceHistory.map((log) => <tr key={log.id}><td>{formatDate(log.date)}</td><td>{log.timeIn ? formatTime(log.timeIn) : '--:--'}</td><td>{log.timeOut ? formatTime(log.timeOut) : '--:--'}</td><td>{Number(log.renderedHours || 0).toFixed(4)} hrs</td><td><Badge status={log.status}>{log.status}</Badge></td><td>{log.adminNote || '--'}</td></tr>)}</tbody>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Clock in</th>
+                      <th>Clock out</th>
+                      <th>Location</th>
+                      <th>Hours</th>
+                      <th>Status</th>
+                      <th>Admin note</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {attendanceHistory.map((log) => (
+                      <tr key={log.id}>
+                        <td>{formatDate(log.date)}</td>
+                        <td>
+                          <div className="history-clock">
+                            <AttendancePhoto
+                              path={log.photoInPath}
+                              label={`Clock-in photo, ${formatDate(log.date)}`}
+                              onOpen={setPhotoViewer}
+                            />
+                            <span className="history-clock-time">
+                              <strong>{log.timeIn ? formatTime(log.timeIn) : '--:--'}</strong>
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="history-clock">
+                            <AttendancePhoto
+                              path={log.photoOutPath}
+                              label={`Clock-out photo, ${formatDate(log.date)}`}
+                              onOpen={setPhotoViewer}
+                            />
+                            <span className="history-clock-time">
+                              <strong>{log.timeOut ? formatTime(log.timeOut) : '--:--'}</strong>
+                            </span>
+                          </div>
+                        </td>
+                        <td><AttendanceLocation log={log} /></td>
+                        <td>{Number(log.renderedHours || 0).toFixed(4)} hrs</td>
+                        <td><Badge status={log.status}>{log.status}</Badge></td>
+                        <td>{log.adminNote || '--'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
             ) : <p className="empty-state">No attendance records yet.</p>}
@@ -1284,6 +1370,8 @@ export function AttendanceNew() {
           </div>
         </div>
       </div>
+
+      <AttendancePhotoViewer photo={photoViewer} onClose={() => setPhotoViewer(null)} />
     </>
   );
 }

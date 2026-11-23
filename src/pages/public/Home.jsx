@@ -4,9 +4,8 @@ import { useApp } from '../../context/AppContext';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/icons';
-import { MarqueeRibbon } from '../../components/MarqueeRibbon';
 import { DreamAcademy } from '../../components/DreamAcademy';
-import { HYT_THRUSTS } from '../../data/hytThrusts';
+import { ImpactContent } from '../../components/ImpactContent';
 import { useMagnetic } from '../../hooks/useMagnetic';
 import { useRevealOnScroll } from '../../hooks/useRevealOnScroll';
 import { isAdminRole } from '../../utils/roleTerms';
@@ -86,17 +85,6 @@ const JOURNEY_STEPS = [
     title: 'Complete',
     description: 'Finish your journey and receive your certificate',
   },
-];
-
-const RIBBON_THRUSTS = HYT_THRUSTS.map((thrust) => thrust.name);
-const RIBBON_IMPACT = [
-  'Helping Youth Transcend',
-  'OJT Placements',
-  'Skills Training',
-  'Mentorship',
-  'Certificates',
-  'Community',
-  'Impact',
 ];
 
 export function Home() {
@@ -363,41 +351,6 @@ export function Home() {
         </div>
       </section>
 
-      {/* 8 HYT Thrusts - M2 "Seam". The eight names run as two marquees on an
-          ink floor, with the logo ramp on the seam above them.
-          The rail + pane are gone: the pane held each thrust's *meaning*, and
-          that now lives on the About page - which is what the button below
-          points at. So a second, static copy of the names up here would only
-          repeat what the ribbons already say. */}
-      <section className="thrusts-seam">
-        <div className="seam-top container">
-          <div className="section-header" data-reveal>
-            <div className="seam-kicker">Eight thrusts · one direction</div>
-            <h2 className="section-title">The 8 HYT Thrusts</h2>
-            <p className="section-subtitle">
-              See how each thrust shapes our work - every programme we run maps
-              back to one of the eight.
-            </p>
-          </div>
-        </div>
-
-        {/* The seam itself: the logo ramp, static. It IS the divider, so it gets
-            no shadow and no animation. */}
-        <div className="seam-ramp" aria-hidden="true" />
-
-        <div className="seam-floor">
-          <div className="rib-stack">
-            <MarqueeRibbon items={RIBBON_THRUSTS} tone="ink" speed={38} />
-            <MarqueeRibbon items={RIBBON_IMPACT} tone="tri" reverse speed={30} />
-          </div>
-          <div className="seam-floor-cta container" data-reveal>
-            <Link className="seam-cta-link" to="/about#thrusts">
-              What the 8 Thrusts mean →
-            </Link>
-          </div>
-        </div>
-      </section>
-
       {/* Featured OJT Postings */}
       {publishedOpportunities.length > 0 && (
         <section className="section">
@@ -607,6 +560,11 @@ export function Home() {
       {/* Dream Academy - the closing section. Replaced the generic
           "Ready to Start Your Journey?" CTA, which was removed on request. */}
       <DreamAcademy />
+
+      {/* Impact Stories and Our Reach. They used to sit on their own /impact
+          page; that page is retired and these two blocks close the page now,
+          after Dream Academy and immediately before the footer. */}
+      <ImpactContent />
     </div>
   );
 }

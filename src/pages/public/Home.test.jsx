@@ -1,7 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Home } from './Home';
-import { HYT_THRUSTS } from '../../data/hytThrusts';
 import { DA_ACCENTS, DA_UNITS } from '../../data/dreamAcademy';
 
 // Swiper is stubbed globally through `jest.moduleNameMapper` in package.json
@@ -61,68 +60,65 @@ describe('Home - section order', () => {
     expect(h2Texts()[0]).toBe('Our Accomplishments');
   });
 
-  test('keeps every original section present', () => {
+  test('keeps every section that survived the cleanup', () => {
     renderHome();
     [
       'Our Accomplishments',
       'What We Do',
-      'The 8 HYT Thrusts',
       'Your Journey with HYT',
       'Dream Academy',
+      'Impact Stories',
+      'Our Reach',
     ].forEach((heading) => {
       expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
     });
   });
-
-  test('folds the band copy into the one heading it kept', () => {
-    // M2 merges the two stacked Thrusts sections into one, so "See how each
-    // thrust shapes our work" is no longer its own h2 - the words survive as the
-    // sub-line under the single heading, joined to the band's second sentence.
-    renderHome();
-    expect(
-      screen.queryByRole('heading', { name: 'See how each thrust shapes our work' })
-    ).toBeNull();
-
-    const subline = screen.getByText(/See how each thrust shapes our work/i);
-    expect(subline).toHaveTextContent('every programme we run maps back to one of the eight');
-  });
 });
 
-describe('Home - the 8 HYT Thrusts (M2 "Seam")', () => {
-  test('drops the rail and the detail pane entirely', () => {
+describe('Home - the 8 HYT Thrusts section is gone', () => {
+  test('renders no thrusts section at all', () => {
     renderHome();
-    // The pane carried each thrust's explanation, and that now lives on the
-    // About page - which left the rail as a second, static copy of the same
-    // eight names the marquees already run. So both are gone.
-    expect(screen.queryByRole('tablist')).toBeNull();
-    expect(screen.queryByRole('tab')).toBeNull();
-    expect(screen.queryByRole('tabpanel')).toBeNull();
-    expect(markup()).not.toContain('thrust-rail');
-    expect(markup()).not.toContain('thrust-pill');
-    expect(markup()).not.toContain('thrust-pane');
+    // The whole seam went on request: kicker, heading, sub-line, logo ramp,
+    // both marquees and the "What the 8 Thrusts mean" button. The eight names
+    // still exist, but only where they are explained - the About page.
+    expect(countClass('thrusts-seam')).toBe(0);
+    expect(screen.queryByRole('heading', { name: 'The 8 HYT Thrusts' })).toBeNull();
+    expect(screen.queryByText(/See how each thrust shapes our work/i)).toBeNull();
+    expect(screen.queryByRole('link', { name: /What the 8 Thrusts mean/i })).toBeNull();
   });
 
-  test('sends the reader to the About page for the meaning instead', () => {
+  test('leaves none of the seam furniture behind in the markup', () => {
     renderHome();
-    expect(screen.getByRole('link', { name: /What the 8 Thrusts mean/i }))
-      .toHaveAttribute('href', '/about#thrusts');
+    [
+      'thrusts-seam',
+      'seam-top',
+      'seam-kicker',
+      'seam-ramp',
+      'seam-floor',
+      'seam-cta-link',
+      'rib-stack',
+      'ribbon-zone',
+      'ribbon-track',
+      'thrust-rail',
+      'thrust-pill',
+      'thrust-pane',
+      'thrusts-grid',
+      'thrust-card',
+      'rib-band',
+      'emblem-stage',
+    ].forEach((token) => {
+      expect(markup()).not.toContain(token);
+    });
   });
 
-  test('replaces the emoji tiles with the marquees', () => {
+  test('keeps the old thrust emoji out of the page', () => {
     renderHome();
-
-    // Seven of the eight old thrust emoji belonged to the tiles alone, so their
-    // absence proves the tiles are gone.
+    // Seven of the eight belonged to the removed tiles. 📚 is the exception: it
+    // is also the "Skill Development" feature icon, so exactly one survives.
     ['⚡', '💼', '💡', '💪', '🗺️', '🌟', '✨'].forEach((emoji) => {
       expect(screen.queryByText(emoji)).toBeNull();
     });
-
-    // 📚 is the exception: it is also the "Skill Development" feature icon, so
-    // exactly one must survive.
     expect(screen.getAllByText('📚')).toHaveLength(1);
-
-    expect(markup()).not.toContain('thrusts-grid');
-    expect(markup()).not.toContain('thrust-card');
   });
 });
 
@@ -137,84 +133,6 @@ describe('Home - the impact figures row is gone', () => {
     expect(
       screen.queryByText(/young people who have completed at least one HYT programme/i)
     ).toBeNull();
-  });
-});
-
-describe('Home - the Thrusts section is merged (M2 "Seam")', () => {
-  test('renders one section instead of two stacked ones', () => {
-    renderHome();
-    expect(countClass('thrusts-seam')).toBe(1);
-    // The old standalone ribbon band is gone - and so is the emblem ring it was
-    // briefly replaced with.
-    expect(markup()).not.toContain('rib-band');
-    expect(markup()).not.toContain('emblem-stage');
-  });
-
-  test('makes the ink floor the whole section', () => {
-    renderHome();
-    // Nothing but the heading is left above the seam.
-    expect(countClass('thrust-rail-wrap')).toBe(0);
-    expect(markup()).not.toContain('dial-node');
-    expect(markup()).not.toContain('dial-ring');
-    // The floor is the marquees and the one CTA, and nothing else. Both wrappers
-    // also carry the `container` utility class, so these anchor on the attribute
-    // prefix rather than the whole value.
-    expect(countIn('class="seam-floor-cta')).toBe(1);
-    expect(countIn('class="seam-cta-link')).toBe(1);
-    // The "hover to pause" caption that used to sit above the ribbons is gone.
-    expect(markup()).not.toContain('seam-floor-cap');
-    expect(markup()).not.toContain('hover to pause');
-  });
-
-  test('runs the logo ramp along the seam, with the ink floor beneath it', () => {
-    renderHome();
-    expect(countClass('seam-ramp')).toBe(1);
-    expect(countClass('seam-floor')).toBe(1);
-    expect(countClass('seam-kicker')).toBe(1);
-  });
-
-  test('keeps both marquees inside the merged section', () => {
-    renderHome();
-    expect(countIn('ribbon-zone')).toBe(2);
-    expect(countIn('ribbon-ink')).toBe(1);
-    // The second ribbon carries the logo ramp rather than flat brand orange.
-    expect(countIn('ribbon-tri')).toBe(1);
-    expect(countIn('ribbon-brand')).toBe(0);
-  });
-
-  test('keeps exactly one heading in the merged section', () => {
-    renderHome();
-    expect(h2Texts().filter((t) => t === 'The 8 HYT Thrusts')).toHaveLength(1);
-    // The band's own title is the one the seam replaced.
-    expect(
-      screen.queryByRole('heading', { name: 'See how each thrust shapes our work' })
-    ).toBeNull();
-  });
-
-  test('keeps the eight names on screen, in the marquees', () => {
-    renderHome();
-    // Scoped by selector rather than by a container element: a couple of thrust
-    // names ("Experience", "Exploration") are also Journey step titles elsewhere
-    // on the page. Each marquee renders its track twice so the -50% loop is
-    // seamless, so every thrust name appears exactly twice.
-    HYT_THRUSTS.forEach(({ name }) => {
-      expect(
-        screen.getAllByText(name, { selector: '.thrusts-seam .ribbon-track span' })
-      ).toHaveLength(2);
-    });
-  });
-
-  test('keeps the marquees decorative, so nothing is announced twice', () => {
-    renderHome();
-    // The ribbons are aria-hidden: the names they carry are a visual echo of the
-    // heading, and the real explanation is one link away on the About page.
-    // Asserted on the serialised opening tags rather than by role - an
-    // aria-hidden element is by definition absent from the accessibility tree,
-    // so no query reaches it. Matching the tags keeps this independent of the
-    // order React writes the attributes in.
-    const zones = markup().match(/<div[^>]*class="ribbon-zone"[^>]*>/g) || [];
-    expect(zones).toHaveLength(2);
-    zones.forEach((tag) => expect(tag).toContain('aria-hidden="true"'));
   });
 });
 
@@ -315,9 +233,45 @@ describe('Home - Dream Academy', () => {
     expect(markup()).not.toContain('glow-ring');
   });
 
-  test('closes the page', () => {
+  test('is followed by the relocated impact content, not by the footer', () => {
     renderHome();
-    const h2 = screen.getAllByRole('heading', { level: 2 });
-    expect(h2[h2.length - 1].textContent.trim()).toBe('Dream Academy');
+    // Dream Academy is no longer the last thing on the page: Impact Stories and
+    // Our Reach were moved here from the retired /impact page, and they sit
+    // between it and the footer.
+    const h2 = h2Texts();
+    const dream = h2.indexOf('Dream Academy');
+    expect(dream).toBeGreaterThanOrEqual(0);
+    expect(h2.slice(dream + 1)).toEqual(['Impact Stories', 'Our Reach']);
+  });
+});
+
+describe('Home - Impact Stories and Our Reach', () => {
+  test('renders the three stories with their authors', () => {
+    renderHome();
+    ['Christian Jay', 'Maria Rodriguez', 'Juan Santos'].forEach((name) => {
+      expect(screen.getByText(name)).toBeInTheDocument();
+    });
+    expect(countIn('story-card')).toBe(3);
+  });
+
+  test('renders the three reach cards', () => {
+    renderHome();
+    ['Youth Development', 'Partner Network', 'Community Impact'].forEach((title) => {
+      expect(screen.getByRole('heading', { name: title, level: 3 })).toBeInTheDocument();
+    });
+    expect(countIn('reach-card')).toBe(3);
+  });
+
+  test('carries no trace of By the Numbers', () => {
+    renderHome();
+    // The figures ring and its six cards were dropped with the page. The data
+    // for them is gone too, so nothing can render a stale figure here.
+    expect(screen.queryByRole('heading', { name: 'By the Numbers' })).toBeNull();
+    expect(markup()).not.toContain('impact-showcase');
+    expect(markup()).not.toContain('impact-grid');
+    expect(markup()).not.toContain('circular-carousel');
+    ['500+', '50,000+', '95%'].forEach((figure) => {
+      expect(screen.queryByText(figure)).toBeNull();
+    });
   });
 });

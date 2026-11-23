@@ -79,9 +79,20 @@ const folderSizeFor = (width) => {
   const medium = width < 768;
   const wide = width >= 1100;
   return {
-    width: compact ? 168 : medium ? 190 : wide ? 232 : 210,
-    height: compact ? 132 : medium ? 142 : wide ? 164 : 152,
-    radius: compact ? 13 : medium ? 14 : wide ? 16 : 15,
+    // Roughly a tenth larger than the original 168/190/210/232, at every
+    // breakpoint rather than only on desktop: the folder is the one control on
+    // this page, and at the old size the "Get in Touch" label read as a caption
+    // rather than as something to press. The height grows with the width so the
+    // flap keeps its proportions, and the radius grows with both so the corners
+    // do not look sharper the bigger the card gets.
+    //
+    // The pills are anchored to the folder's TOP (`top: var(--ff-tab)` in
+    // FolderFloat.css), so a taller folder only extends downward - it does not
+    // push the floating row up into the stage's reserved air. That is why the
+    // padding in Contact.css did not need to change with this.
+    width: compact ? 185 : medium ? 210 : wide ? 256 : 232,
+    height: compact ? 145 : medium ? 157 : wide ? 181 : 168,
+    radius: compact ? 14 : medium ? 15 : wide ? 18 : 16,
     spread: Math.max(96, Math.min(200, Math.floor((width - 40) / 2))),
     // `lift` is the distance from the pills' anchor to the centre of the bottom
     // row, so it has to clear half a pill (22px) or that row sits ON the folder
@@ -229,7 +240,7 @@ export function Contact() {
               <FolderFloat
                 items={CONTACT_ITEMS}
                 label="Get in Touch"
-                sublabel={`Reach us — ${CONTACT_ITEMS.length} ways`}
+                sublabel={`Reach us: ${CONTACT_ITEMS.length} ways`}
                 // Click, not hover: the folder sits in a long scrolling page,
                 // and opening on pointer-enter means it fires every time
                 // someone scrolls past it.
@@ -279,7 +290,7 @@ export function Contact() {
         {active === 'email' && (
           <div className="contact-dialog">
             <p className="contact-dialog-lead">
-              Email is the best route for anything with an attachment - a
+              Email is the best route for anything with an attachment: a
               requirement, a form, a document that needs signing.
             </p>
             <div className="contact-dialog-value">{CONTACT.email}</div>
@@ -298,7 +309,7 @@ export function Contact() {
         {active === 'phone' && (
           <div className="contact-dialog">
             <p className="contact-dialog-lead">
-              Call the office for anything urgent - an absence, a schedule
+              Call the office for anything urgent: an absence, a schedule
               change, or a concern about a posting.
             </p>
             <div className="contact-dialog-value">{CONTACT.phone}</div>

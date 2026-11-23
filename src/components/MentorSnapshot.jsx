@@ -8,7 +8,7 @@ import { DASHBOARD_DATA_CHANGED_EVENT } from './AdminDashboardMetrics';
 import '../pages/mentor/MentorDashboard.css';
 
 /**
- * Admin dashboard — mentor and assignment snapshot.
+ * Admin dashboard - mentor and assignment snapshot.
  *
  * Answers the three questions the admin now owns: how many mentors are active,
  * who is still unassigned, and where the pending approvals are sitting.  Every

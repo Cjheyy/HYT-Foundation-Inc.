@@ -162,7 +162,7 @@ export function Login() {
       <div className="auth-shell">
         {/* Brand rail - carries the HYT identity into the sign-in experience */}
         <AuthBrandRail
-          description="Your portal for OJT placements, trainee programs, verified attendance and certificates - all in one place."
+          description="Your portal for OJT placements, trainee programs, verified attendance and certificates, all in one place."
           points={BRAND_POINTS}
         />
 

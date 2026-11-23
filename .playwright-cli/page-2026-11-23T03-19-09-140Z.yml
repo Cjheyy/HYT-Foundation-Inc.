@@ -1,0 +1,363 @@
+- generic [ref=e2]:
+  - generic [ref=e3]:
+    - banner [ref=e4]:
+      - generic [ref=e6]:
+        - link [ref=e7] [cursor=pointer]:
+          - /url: /
+          - img "HYT Foundation" [ref=e8]
+        - generic [ref=e9]:
+          - navigation "Main navigation" [ref=e10]:
+            - link "Home" [ref=e11] [cursor=pointer]:
+              - /url: /
+            - link "About" [ref=e12] [cursor=pointer]:
+              - /url: /about
+            - link "Programs" [ref=e13] [cursor=pointer]:
+              - /url: /programs
+            - link "Events" [ref=e14] [cursor=pointer]:
+              - /url: /events
+            - link "OJT Postings" [ref=e15] [cursor=pointer]:
+              - /url: /opportunities
+            - link "Contact" [ref=e16] [cursor=pointer]:
+              - /url: /contact
+          - generic [ref=e17]:
+            - button "Switch to dark mode" [ref=e18] [cursor=pointer]
+            - link "Log In" [ref=e21] [cursor=pointer]:
+              - /url: /login
+    - main [ref=e26]:
+      - generic [ref=e27]:
+        - generic [ref=e30]:
+          - heading "Bringing the Next Generation Forward" [level=1] [ref=e31]:
+            - generic [aria-hidden] [ref=e33]: Bringing
+            - generic [aria-hidden] [ref=e35]: the
+            - generic [aria-hidden] [ref=e37]: Next
+            - generic [aria-hidden] [ref=e39]: Generation
+            - generic [ref=e42]:
+              - generic [ref=e43]: Forward
+              - generic [ref=e44]: Ahead
+              - generic [ref=e45]: Upward
+              - generic [ref=e46]: Beyond
+          - paragraph [ref=e47]: Discover opportunities, build experience, develop your skills, and grow with HYT Foundation
+          - generic [ref=e48]:
+            - button "Explore Opportunities" [ref=e49] [cursor=pointer]
+            - button "Join HYT" [ref=e50] [cursor=pointer]
+        - generic [ref=e52]:
+          - generic [ref=e53]:
+            - heading "Our Accomplishments" [level=2] [ref=e54]
+            - paragraph [ref=e55]: Celebrating milestones and impact in youth development
+          - generic [ref=e56]:
+            - generic [ref=e57]:
+              - generic [ref=e59] [cursor=pointer]:
+                - img "Student Achievement Awards" [ref=e60]
+                - generic [ref=e61]:
+                  - heading "Student Achievement Awards" [level=3] [ref=e62]
+                  - paragraph [ref=e63]: Recognizing outstanding performance and dedication
+                - generic [ref=e64]: View Details
+              - generic [ref=e67] [cursor=pointer]:
+                - img "Community Partnership Launch" [ref=e68]
+                - generic [ref=e69]:
+                  - heading "Community Partnership Launch" [level=3] [ref=e70]
+                  - paragraph [ref=e71]: New collaborations for youth development
+                - generic [ref=e72]: View Details
+              - generic [ref=e75] [cursor=pointer]:
+                - img "Innovation Showcase" [ref=e76]
+                - generic [ref=e77]:
+                  - heading "Innovation Showcase" [level=3] [ref=e78]
+                  - paragraph [ref=e79]: 25+ youth-led projects presented to industry partners
+                - generic [ref=e80]: View Details
+              - generic [ref=e83] [cursor=pointer]:
+                - img "Youth Leadership Summit 2026" [ref=e84]
+                - generic [ref=e85]:
+                  - heading "Youth Leadership Summit 2026" [level=3] [ref=e86]
+                  - paragraph [ref=e87]: 50+ young leaders trained in community development
+                - generic [ref=e88]: View Details
+              - generic [ref=e91] [cursor=pointer]:
+                - img "OJT Partnership Program" [ref=e92]
+                - generic [ref=e93]:
+                  - heading "OJT Partnership Program" [level=3] [ref=e94]
+                  - paragraph [ref=e95]: 200+ students placed in quality internships
+                - generic [ref=e96]: View Details
+              - generic [ref=e99] [cursor=pointer]:
+                - img "Skills Training Workshop" [ref=e100]
+                - generic [ref=e101]:
+                  - heading "Skills Training Workshop" [level=3] [ref=e102]
+                  - paragraph [ref=e103]: 100+ youth upskilled in technology and entrepreneurship
+                - generic [ref=e104]: View Details
+              - generic [ref=e107] [cursor=pointer]:
+                - img "Community Outreach Program" [ref=e108]
+                - generic [ref=e109]:
+                  - heading "Community Outreach Program" [level=3] [ref=e110]
+                  - paragraph [ref=e111]: 30+ communities served through youth volunteers
+                - generic [ref=e112]: View Details
+              - generic [ref=e115] [cursor=pointer]:
+                - img "Excellence Awards Ceremony" [ref=e116]
+                - generic [ref=e117]:
+                  - heading "Excellence Awards Ceremony" [level=3] [ref=e118]
+                  - paragraph [ref=e119]: 150+ certificates awarded to outstanding students
+                - generic [ref=e120]: View Details
+              - generic [ref=e123] [cursor=pointer]:
+                - img "Youth Empowerment Event" [ref=e124]
+                - generic [ref=e125]:
+                  - heading "Youth Empowerment Event" [level=3] [ref=e126]
+                  - paragraph [ref=e127]: Building confidence and leadership skills
+                - generic [ref=e128]: View Details
+              - generic [ref=e131] [cursor=pointer]:
+                - img "Career Development Forum" [ref=e132]
+                - generic [ref=e133]:
+                  - heading "Career Development Forum" [level=3] [ref=e134]
+                  - paragraph [ref=e135]: Connecting students with industry professionals
+                - generic [ref=e136]: View Details
+            - generic [ref=e138]:
+              - generic [ref=e139] [cursor=pointer]
+              - generic [ref=e140] [cursor=pointer]
+              - generic [ref=e141] [cursor=pointer]
+              - generic [ref=e142] [cursor=pointer]
+              - generic [ref=e143] [cursor=pointer]
+              - generic [ref=e144] [cursor=pointer]
+              - generic [ref=e145] [cursor=pointer]
+              - generic [ref=e146] [cursor=pointer]
+              - generic [ref=e147] [cursor=pointer]
+              - generic [ref=e148] [cursor=pointer]
+        - generic [ref=e150]:
+          - generic [ref=e151]:
+            - heading "What We Do" [level=2] [ref=e152]
+            - paragraph [ref=e153]: Empowering youth through comprehensive development programs
+          - generic [ref=e154]:
+            - generic [ref=e155]:
+              - generic [ref=e156]: 🎯
+              - heading "Opportunity Matching" [level=3] [ref=e157]
+              - paragraph [ref=e158]: Connect with internships, OJT programs, and training opportunities that match your goals and interests
+            - generic [ref=e159]:
+              - generic [ref=e160]: 📚
+              - heading "Skill Development" [level=3] [ref=e161]
+              - paragraph [ref=e162]: Access workshops, training programs, and resources to enhance your skills and competencies
+            - generic [ref=e163]:
+              - generic [ref=e164]: 🤝
+              - heading "Community Support" [level=3] [ref=e165]
+              - paragraph [ref=e166]: Join a supportive community of peers, mentors, and professionals committed to youth development
+            - generic [ref=e167]:
+              - generic [ref=e168]: 🏆
+              - heading "Recognition" [level=3] [ref=e169]
+              - paragraph [ref=e170]: Earn certificates and recognition for your achievements and completed experiences
+        - generic [ref=e172]:
+          - generic [ref=e173]:
+            - heading "Your Journey with HYT" [level=2] [ref=e174]
+            - paragraph [ref=e175]: From discovery to completion, we support you every step of the way
+          - generic [ref=e176]:
+            - generic [ref=e177]:
+              - generic [ref=e178]: "1"
+              - heading "Discover" [level=3] [ref=e179]
+              - paragraph [ref=e180]: Explore programs and opportunities that match your interests
+            - generic [ref=e181]:
+              - generic [ref=e182]: "2"
+              - heading "Apply" [level=3] [ref=e183]
+              - paragraph [ref=e184]: Submit your application and required documents
+            - generic [ref=e185]:
+              - generic [ref=e186]: "3"
+              - heading "Prepare" [level=3] [ref=e187]
+              - paragraph [ref=e188]: Get ready with orientation and initial requirements
+            - generic [ref=e189]:
+              - generic [ref=e190]: "4"
+              - heading "Experience" [level=3] [ref=e191]
+              - paragraph [ref=e192]: Participate in your program and gain valuable experience
+            - generic [ref=e193]:
+              - generic [ref=e194]: "5"
+              - heading "Complete" [level=3] [ref=e195]
+              - paragraph [ref=e196]: Finish your journey and receive your certificate
+        - region "Dream Academy" [ref=e197]:
+          - generic [ref=e202]:
+            - paragraph [ref=e203]: In partnership with Klassic Solutions Inc.
+            - heading "Dream Academy" [level=2] [ref=e204]
+            - list [ref=e206]:
+              - listitem [ref=e207]: Multi-industry training
+              - listitem [ref=e208]: Eight units
+              - listitem [ref=e209]: Klassic Group of Companies
+          - generic [ref=e213]:
+            - heading "About Dream Academy" [level=3] [ref=e214]
+            - paragraph [ref=e215]: Dream Academy is a platform developed through the partnership of Helping Youth Transcend Foundation and the Klassic Solutions Inc. to assist young people in developing their abilities, talents, and gaining experience in preparation for their future careers.
+          - generic [ref=e216]:
+            - generic [ref=e217]:
+              - paragraph [ref=e218]: What a trainee signs up for
+              - heading "Training Program and Objectives" [level=3] [ref=e219]
+            - generic [ref=e220]:
+              - article [ref=e221]:
+                - generic [aria-hidden] [ref=e222]: "01"
+                - heading "Training Program" [level=4] [ref=e223]
+                - paragraph [ref=e224]: The Dream Academy Training Program consists of working as a trainee mainly under the Klassic Group of Companies and trusted partners and sponsors. It is a multi-industry company that helps young people to be flexible, adapt, grow and learn successfully.
+              - article [ref=e225]:
+                - generic [aria-hidden] [ref=e226]: "02"
+                - heading "Training Objectives" [level=4] [ref=e227]
+                - paragraph [ref=e228]: The Dream Academy is dedicated to assisting the younger generation in thriving, developing, and transforming into their best selves. Since the organization is diversified, with numerous enterprises in different industries, the youth will develop into well-rounded individuals. HYT Foundation Inc. desires young people to transcend and preserve this generation while pursuing their aspirations.
+          - generic [ref=e231]:
+            - heading "Dreamer’s Goals" [level=3] [ref=e232]
+            - blockquote [ref=e233]: Our goal is to inspire youths to lead, manage, and educate others as entrepreneurs. Also, bring forth their abilities to explore and applaud it by sharing it with others. To realize its goal of serving the world’s youth and fostering their ambition to lead the next generation, this is to make the world a better place for communities by contributing to our young people and general society in any such, virtuous, and high-quality manner.
+          - generic [ref=e234]:
+            - generic [ref=e235]:
+              - paragraph [ref=e236]: Eight units, one academy
+              - heading "Unit Assignments" [level=3] [ref=e237]
+            - list [ref=e238]:
+              - listitem [ref=e239]:
+                - generic [ref=e240]:
+                  - generic [aria-hidden] [ref=e241]: "01"
+                  - heading "Creative Unit" [level=4] [ref=e242]
+                - list [ref=e243]:
+                  - listitem [ref=e244]: Logo
+                  - listitem [ref=e245]: Animation
+                  - listitem [ref=e246]: Brand sheet
+                  - listitem [ref=e247]: Social media posts
+                  - listitem [ref=e248]: Portfolio
+                  - listitem [ref=e249]: Pitch deck design
+                  - listitem [ref=e250]: Video editing
+                  - listitem [ref=e251]: Photo editing
+                  - listitem [ref=e252]: Mock-up for websites and mobile applications
+              - listitem [ref=e253]:
+                - generic [ref=e254]:
+                  - generic [aria-hidden] [ref=e255]: "02"
+                  - heading "Human Resources Unit" [level=4] [ref=e256]
+                - list [ref=e257]:
+                  - listitem [ref=e258]: Recruitment
+                  - listitem [ref=e259]: Research & development of HR management system (HRMS)
+                  - listitem [ref=e260]: Create employee engagement programs
+                  - listitem [ref=e261]: Assist in learning and development unit
+              - listitem [ref=e262]:
+                - generic [ref=e263]:
+                  - generic [aria-hidden] [ref=e264]: "03"
+                  - heading "Sales & Marketing Unit" [level=4] [ref=e265]
+                - list [ref=e266]:
+                  - listitem [ref=e267]: Lead Generation
+                  - listitem [ref=e268]: Marketing Plan
+                  - listitem [ref=e269]: Partnership
+                  - listitem [ref=e270]: Pitch deck
+                  - listitem [ref=e271]: Community management
+              - listitem [ref=e272]:
+                - generic [ref=e273]:
+                  - generic [aria-hidden] [ref=e274]: "04"
+                  - heading "Engineering Unit" [level=4] [ref=e275]
+                - list [ref=e276]:
+                  - listitem [ref=e277]: Time and Motion Study
+                  - listitem [ref=e278]: Facilitate Cost Benefit Analysis
+                  - listitem [ref=e279]: Production Planning and Inventory Control
+                  - listitem [ref=e280]: Research and Develop IIOT
+              - listitem [ref=e281]:
+                - generic [ref=e282]:
+                  - generic [aria-hidden] [ref=e283]: "05"
+                  - heading "Technology Unit" [level=4] [ref=e284]
+                - list [ref=e285]:
+                  - listitem [ref=e286]: Front-end and Back-end Development
+                  - listitem [ref=e287]: Website and Mobile App Design
+                  - listitem [ref=e288]: Programming
+                  - listitem [ref=e289]: Research and Development
+                  - listitem [ref=e290]: Assist in Systems and Software development
+              - listitem [ref=e291]:
+                - generic [ref=e292]:
+                  - generic [aria-hidden] [ref=e293]: "06"
+                  - heading "Accounting Unit" [level=4] [ref=e294]
+                - list [ref=e295]:
+                  - listitem [ref=e296]: Research and Develop Accounting Information System
+                  - listitem [ref=e297]: Administrative
+                  - listitem [ref=e298]: Research and Development of KGC
+              - listitem [ref=e299]:
+                - generic [ref=e300]:
+                  - generic [aria-hidden] [ref=e301]: "07"
+                  - heading "Legal & Justice Unit" [level=4] [ref=e302]
+                - list [ref=e303]:
+                  - listitem [ref=e304]: Legal Research
+                  - listitem [ref=e305]: Draft Legal Documents and Pleadings
+                  - listitem [ref=e306]: Setting up of Memorandum
+                  - listitem [ref=e307]: Transcription of Minutes of the Meetings
+                  - listitem [ref=e308]: Review of Contracts
+              - listitem [ref=e309]:
+                - generic [ref=e310]:
+                  - generic [aria-hidden] [ref=e311]: "08"
+                  - heading "Learning & Development Unit" [level=4] [ref=e312]
+                - list [ref=e313]:
+                  - listitem [ref=e314]: Lead Generation
+                  - listitem [ref=e315]: Strategic Plan
+                  - listitem [ref=e316]: Organizational Development
+                  - listitem [ref=e317]: Build Strategic Partnership Plan
+                  - listitem [ref=e318]: Research and Development
+                  - listitem [ref=e319]: Handle people
+                  - listitem [ref=e320]: Managerial delegations
+        - generic [ref=e321]:
+          - generic [ref=e323]:
+            - generic [ref=e324]:
+              - heading "Impact Stories" [level=2] [ref=e325]
+              - paragraph [ref=e326]: Real stories from our community
+            - generic [ref=e327]:
+              - generic [ref=e328]:
+                - generic [aria-hidden] [ref=e329]: "\""
+                - paragraph [ref=e330]: The IT internship program helped me gain real-world experience and build my professional network. It was instrumental in landing my first job after graduation.
+                - generic [ref=e331]:
+                  - generic [aria-hidden] [ref=e332]: CJ
+                  - generic [ref=e333]:
+                    - generic [ref=e334]: Christian Jay
+                    - generic [ref=e335]: BSIT Student
+              - generic [ref=e336]:
+                - generic [aria-hidden] [ref=e337]: "\""
+                - paragraph [ref=e338]: HYT Foundation's leadership program transformed my perspective and gave me the confidence to start my own community project. I'm now helping other youth in my barangay.
+                - generic [ref=e339]:
+                  - generic [aria-hidden] [ref=e340]: MR
+                  - generic [ref=e341]:
+                    - generic [ref=e342]: Maria Rodriguez
+                    - generic [ref=e343]: Youth Leader
+              - generic [ref=e344]:
+                - generic [aria-hidden] [ref=e345]: "\""
+                - paragraph [ref=e346]: The skills training workshops were exactly what I needed. The platform made it easy to track my progress and stay motivated throughout the program.
+                - generic [ref=e347]:
+                  - generic [aria-hidden] [ref=e348]: JS
+                  - generic [ref=e349]:
+                    - generic [ref=e350]: Juan Santos
+                    - generic [ref=e351]: Program Graduate
+          - generic [ref=e353]:
+            - heading "Our Reach" [level=2] [ref=e355]
+            - generic [ref=e356]:
+              - generic [ref=e357]:
+                - heading "Youth Development" [level=3] [ref=e358]
+                - paragraph [ref=e359]: Through comprehensive programs spanning the 8 HYT thrusts, we've supported hundreds of young Filipinos in discovering their potential and building their futures.
+              - generic [ref=e360]:
+                - heading "Partner Network" [level=3] [ref=e361]
+                - paragraph [ref=e362]: Our growing network of partner organizations, schools, and companies provides diverse opportunities for youth across different sectors and industries.
+              - generic [ref=e363]:
+                - heading "Community Impact" [level=3] [ref=e364]
+                - paragraph [ref=e365]: Beyond individual development, our programs create ripple effects in communities as empowered youth become agents of positive change.
+    - contentinfo [ref=e366]:
+      - generic [ref=e367]:
+        - generic [ref=e368]:
+          - generic [ref=e369]:
+            - img "HYT Foundation" [ref=e371]
+            - paragraph [ref=e372]: Bringing the Next Generation Forward
+            - paragraph [ref=e373]: Empowering youth through programs, opportunities, and community development.
+          - generic [ref=e374]:
+            - heading "Quick Links" [level=2] [ref=e375]
+            - list [ref=e376]:
+              - listitem [ref=e377]:
+                - link "→ About Us" [ref=e378] [cursor=pointer]:
+                  - /url: /about
+              - listitem [ref=e379]:
+                - link "→ Programs" [ref=e380] [cursor=pointer]:
+                  - /url: /programs
+              - listitem [ref=e381]:
+                - link "→ Events" [ref=e382] [cursor=pointer]:
+                  - /url: /events
+              - listitem [ref=e383]:
+                - link "→ Opportunities" [ref=e384] [cursor=pointer]:
+                  - /url: /opportunities
+          - generic [ref=e385]:
+            - heading "Get Started" [level=2] [ref=e386]
+            - list [ref=e387]:
+              - listitem [ref=e388]:
+                - link "→ Create Account" [ref=e389] [cursor=pointer]:
+                  - /url: /register
+              - listitem [ref=e390]:
+                - link "→ Login" [ref=e391] [cursor=pointer]:
+                  - /url: /login
+              - listitem [ref=e392]:
+                - link "→ Contact Us" [ref=e393] [cursor=pointer]:
+                  - /url: /contact
+          - generic [ref=e394]:
+            - heading "Contact" [level=2] [ref=e395]
+            - list [ref=e396]:
+              - listitem [ref=e397]: "Email: talent.dreamacademy@gmail.com"
+              - listitem [ref=e398]: "Phone: +63 2 1234 5678"
+              - listitem [ref=e399]: "Address:HYT Building: 55 Natividad St., San Francisco del Monte, Brgy. Paltok, Quezon CityAtlanta San Juan Building: Suite 1004 Atlanta Center, 31 Annapolis St., Greenhills, 1502 San Juan City"
+        - paragraph [ref=e401]: © 2026 Helping Youth Transcend Foundation Inc. All rights reserved.
+  - region "Notifications Alt+T"

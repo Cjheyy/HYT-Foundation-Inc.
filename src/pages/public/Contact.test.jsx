@@ -68,7 +68,7 @@ describe('Contact Us', () => {
     const { container } = render(<MemoryRouter><Contact /></MemoryRouter>);
     const folder = container.querySelector('.folder-float');
     expect(folder.textContent).toContain('Get in Touch');
-    expect(folder.textContent).toContain('Reach us — 5 ways');
+    expect(folder.textContent).toContain('Reach us: 5 ways');
   });
 
   it('opens when the folder is pressed', () => {

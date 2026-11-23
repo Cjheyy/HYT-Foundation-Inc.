@@ -22,7 +22,6 @@ const NAV_LINKS = [
   { to: '/programs', label: 'Programs' },
   { to: '/events', label: 'Events' },
   { to: '/opportunities', label: 'OJT Postings' },
-  { to: '/impact', label: 'Our Impact' },
   { to: '/contact', label: 'Contact' }
 ];
 

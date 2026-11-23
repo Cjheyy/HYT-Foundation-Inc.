@@ -20,7 +20,6 @@ import { ProgramDetail } from './pages/public/ProgramDetail';
 import { Events as PublicEvents } from './pages/public/Events';
 import { Opportunities } from './pages/public/Opportunities';
 import { OpportunityDetail } from './pages/public/OpportunityDetail';
-import { Impact } from './pages/public/Impact';
 import { Contact } from './pages/public/Contact';
 import { Login } from './pages/public/Login';
 import { Register } from './pages/public/Register';
@@ -129,7 +128,11 @@ function App() {
           <Route path="/events" element={<PublicLayout><PublicEvents /></PublicLayout>} />
           <Route path="/opportunities" element={<PublicLayout><Opportunities /></PublicLayout>} />
           <Route path="/opportunities/:id" element={<PublicLayout><OpportunityDetail /></PublicLayout>} />
-          <Route path="/impact" element={<PublicLayout><Impact /></PublicLayout>} />
+          {/* Our Impact is no longer its own page: Impact Stories and Our Reach
+              now close the Home page under Dream Academy. The old URL is kept
+              as a redirect so an existing bookmark or shared link lands on the
+              content instead of falling through to the catch-all. */}
+          <Route path="/impact" element={<Navigate to="/#our-impact" replace />} />
           <Route path="/contact" element={<PublicLayout><Contact /></PublicLayout>} />
           <Route path="/login" element={<PublicLayout><Login /></PublicLayout>} />
           <Route path="/register" element={<PublicLayout><Register /></PublicLayout>} />

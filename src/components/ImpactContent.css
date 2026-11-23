@@ -1,0 +1,108 @@
+/* ==========================================================================
+   ImpactContent - Impact Stories and Our Reach.
+
+   Lifted from pages/public/Impact.css when that page was retired. Only the two
+   blocks that moved are here; the hero, the figures ring and everything that
+   styled them stayed behind with the page.
+   ========================================================================== */
+
+/* Anchor target for the retired /impact URL and any "#our-impact" link. Same
+   110px clearance the About page's anchors use, because the header is fixed. */
+#our-impact {
+  scroll-margin-top: 110px;
+}
+
+.stories-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+}
+
+.story-card {
+  padding: 32px;
+}
+
+.story-quote {
+  font-size: 60px;
+  /* The story card is white, so the brand orange is the right watermark:
+     #D57156 measures 3.32:1, clearing the 3:1 large-text bar a 60px glyph
+     needs. */
+  color: var(--primary-orange);
+  line-height: 1;
+  margin-bottom: 16px;
+  font-family: Georgia, serif;
+}
+
+.story-text {
+  font-size: 15px;
+  color: var(--muted-text);
+  line-height: 1.8;
+  margin-bottom: 24px;
+  font-style: italic;
+}
+
+.story-author {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.author-avatar {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  /* White 16px/700 initials on the old --light-cyan end (#5BC0C8) measured
+     2.14:1, well under 4.5:1. #16697A -> var(--info-text) carries them at
+     6.30:1 -> 8.36:1. */
+  background: linear-gradient(135deg, #16697A, var(--info-text));
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  box-shadow: 0 8px 18px -10px rgba(14, 23, 38, 0.55);
+}
+
+.author-name {
+  font-weight: 600;
+  color: var(--dark-text);
+  font-size: 15px;
+}
+
+.author-title {
+  font-size: 13px;
+  color: var(--muted-text);
+}
+
+.reach-content {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+}
+
+.reach-card {
+  padding: 32px;
+}
+
+.reach-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--dark-text);
+  margin-bottom: 12px;
+}
+
+.reach-text {
+  font-size: 15px;
+  color: var(--muted-text);
+  line-height: 1.8;
+}
+
+@media (max-width: 767px) {
+  .stories-grid,
+  .reach-content {
+    grid-template-columns: 1fr;
+  }
+}

@@ -29,7 +29,6 @@ export function PublicFooter() {
               <li><Link to="/programs" onClick={handleLinkClick}>Programs</Link></li>
               <li><Link to="/events" onClick={handleLinkClick}>Events</Link></li>
               <li><Link to="/opportunities" onClick={handleLinkClick}>Opportunities</Link></li>
-              <li><Link to="/impact" onClick={handleLinkClick}>Our Impact</Link></li>
             </ul>
           </div>
 
@@ -50,10 +49,10 @@ export function PublicFooter() {
               <li>
                 Address:
                 <br />
-                HYT Building — 55 Natividad St., San Francisco del Monte, Brgy.
+                HYT Building: 55 Natividad St., San Francisco del Monte, Brgy.
                 Paltok, Quezon City
                 <br />
-                Atlanta San Juan Building — Suite 1004 Atlanta Center, 31
+                Atlanta San Juan Building: Suite 1004 Atlanta Center, 31
                 Annapolis St., Greenhills, 1502 San Juan City
               </li>
             </ul>
