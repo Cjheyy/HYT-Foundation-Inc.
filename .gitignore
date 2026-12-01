@@ -18,6 +18,11 @@
 # misc
 .DS_Store
 
+# playwright-cli writes one session log per browser call, so a single QA pass
+# leaves dozens of page-*.yml / console-*.log files behind. They are machine
+# local, they are not inputs to the build, and they change on every run.
+/.playwright-cli/
+
 # local environment files (keep .env.TEMPLATE committed)
 .env
 .env.*
