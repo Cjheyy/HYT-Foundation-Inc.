@@ -108,7 +108,11 @@ describe('an event application card', () => {
 
 describe('a training programme application card', () => {
   test('does not show an hours requirement it does not have', () => {
+    // A programme application belongs to a Trainee by definition: the OJT
+    // portal now filters programme rows out entirely (see the test below), so
+    // this card only ever renders for the role that can hold one.
     renderPage({
+      currentUser: { ...student, role: 'Trainee' },
       applications: [{ id: 'a5', userId: 'u1', status: 'APPROVED', programId: 'p1' }],
       programs: [{ id: 'p1', title: 'Leadership Camp', scheduleStart: '2026-11-01', scheduleEnd: '2026-11-05' }]
     });
@@ -116,6 +120,17 @@ describe('a training programme application card', () => {
     expect(screen.getByText('Schedule')).toBeInTheDocument();
     expect(screen.queryByText('Hours')).not.toBeInTheDocument();
     expect(screen.queryByText('Remaining')).not.toBeInTheDocument();
+  });
+
+  test('an OJT/Intern never sees one, because programmes are Trainee-only', () => {
+    renderPage({
+      // No `role` resolves to OJT_TERMS, i.e. the OJT/Intern portal.
+      applications: [{ id: 'a5', userId: 'u1', status: 'APPROVED', programId: 'p1' }],
+      programs: [{ id: 'p1', title: 'Leadership Camp', scheduleStart: '2026-11-01', scheduleEnd: '2026-11-05' }]
+    });
+
+    expect(screen.queryByText('Leadership Camp')).not.toBeInTheDocument();
+    expect(screen.getByText('No Applications Yet')).toBeInTheDocument();
   });
 });
 

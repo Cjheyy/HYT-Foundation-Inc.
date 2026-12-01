@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { supabase } from '../../config/supabase';
 import { isPendingApplicationStatus, resolveUserName } from '../../services/supabaseService';
@@ -17,7 +17,7 @@ import { toast } from 'react-toastify';
 import './Admin.css';
 
 export function OtApprovals() {
-  const { refreshData } = useApp();
+  const { state, refreshData } = useApp();
   const [otRequests, setOtRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -27,6 +27,40 @@ export function OtApprovals() {
   const [modalAction, setModalAction] = useState(null);
   const [adminNote, setAdminNote] = useState('');
   const [noteError, setNoteError] = useState('');
+
+  /**
+   * `ot_requests` stores a `user_id` and nothing else - `getOtRequests()` does
+   * not join `users`.  The page used to read the name from three different
+   * places, so one student could appear as "Juan Santos" in the table,
+   * "User 3f2a1b9c" in the processed table and a blank line in the modal.
+   * Everything below goes through `studentName()` instead, backed by the
+   * admin's `state.users` roster, so a request reads the same everywhere.
+   */
+  const peopleById = useMemo(() => {
+    const map = new Map();
+    (state.users || []).forEach((user) => {
+      if (user?.id) map.set(user.id, user);
+    });
+    return map;
+  }, [state.users]);
+
+  const personOf = (request) => {
+    if (!request) return null;
+    if (request.user) return request.user;
+    const id = request.userId || request.user_id || request.studentId || request.student_id;
+    return (id && peopleById.get(id)) || null;
+  };
+
+  const studentName = (request) => {
+    const person = personOf(request);
+    if (person) {
+      const resolved = resolveUserName(person, request);
+      if (resolved && resolved !== 'Unknown user') return resolved;
+    }
+    return resolveUserName(request?.user, request);
+  };
+
+  const studentEmail = (request) => personOf(request)?.email || request?.user?.email || '';
 
   useEffect(() => {
     loadOtRequests();
@@ -160,8 +194,8 @@ export function OtApprovals() {
                   <tr key={request.id}>
                     <td>
                       <div className="student-info">
-                        <div className="student-name">{resolveUserName(request.user, request)}</div>
-                        <div className="student-email">{request.user?.email}</div>
+                        <div className="student-name">{studentName(request)}</div>
+                        <div className="student-email">{studentEmail(request)}</div>
                       </div>
                     </td>
                     <td>{formatDate(request.createdAt)}</td>
@@ -230,7 +264,7 @@ export function OtApprovals() {
                   .slice(0, 10)
                   .map((request) => (
                     <tr key={request.id}>
-                      <td>{resolveUserName(request.user, request)}</td>
+                      <td>{studentName(request)}</td>
                       <td>{formatDate(request.createdAt)}</td>
                       <td>+{request.requestedHours} hrs</td>
                       <td><Badge status={request.status}>{request.status}</Badge></td>
@@ -254,7 +288,7 @@ export function OtApprovals() {
         {selectedRequest && (
           <div>
             <div className="modal-info">
-              <p><strong>Student:</strong> {selectedRequest.user?.fullName}</p>
+              <p><strong>Student:</strong> {studentName(selectedRequest)}</p>
               <p><strong>Requested Hours:</strong> +{selectedRequest.requestedHours} hrs</p>
               <p><strong>Reason:</strong></p>
               <div className="reason-box">{selectedRequest.reason}</div>

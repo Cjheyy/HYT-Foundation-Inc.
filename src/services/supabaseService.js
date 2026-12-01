@@ -1745,7 +1745,7 @@ export const issueCertificateRecord = async (payload) => {
     recipient_email: payload.recipientEmail || null,
     certificate_type: payload.certificateType || null,
     hours_completed: payload.hoursCompleted ?? null,
-    signatory_one_name: payload.signatoryOneName || 'Mrs. Hydee Tabao',
+    signatory_one_name: payload.signatoryOneName || 'Mrs. Heddy Tabao',
     signatory_one_title: payload.signatoryOneTitle || 'Founder & CEO',
     signatory_two_name: payload.signatoryTwoName || null,
     signatory_two_title: payload.signatoryTwoTitle || null

@@ -17,6 +17,13 @@ jest.mock('../../utils/listingNotifications', () => ({
 
 const SIGNUP = '2026-11-01T00:00:00.000Z';
 
+/* The Events tab only lists events that are running right now, so these
+   windows are expressed relative to the clock at run time.  Hard-coded dates
+   silently rot: an event pinned to "November 20-30" is ongoing the day the
+   test is written and finished a week later. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+const dayOffset = (days) => new Date(Date.now() + days * DAY_MS).toISOString();
+
 const baseState = (overrides = {}) => ({
   currentUser: { id: 'user-1', role: 'OJT/Intern', createdAt: SIGNUP },
   announcements: [],
@@ -83,30 +90,30 @@ describe('StudentAnnouncements notification history', () => {
           id: 'e1',
           title: 'Ongoing Cleanup Drive',
           status: 'Published',
-          startsAt: '2026-11-20T00:00:00.000Z',
-          endsAt: '2026-11-30T00:00:00.000Z',
+          startsAt: dayOffset(-2),
+          endsAt: dayOffset(2),
           location: 'Quezon City'
         },
         {
           id: 'e2',
           title: 'Finished Event',
           status: 'Published',
-          startsAt: '2026-10-01T00:00:00.000Z',
-          endsAt: '2026-10-02T00:00:00.000Z'
+          startsAt: dayOffset(-10),
+          endsAt: dayOffset(-9)
         },
         {
           id: 'e3',
           title: 'Upcoming Event',
           status: 'Published',
-          startsAt: '2026-12-01T00:00:00.000Z',
-          endsAt: '2026-12-02T00:00:00.000Z'
+          startsAt: dayOffset(3),
+          endsAt: dayOffset(4)
         },
         {
           id: 'e4',
           title: 'Announced Ongoing',
           status: 'Published',
-          startsAt: '2026-11-20T00:00:00.000Z',
-          endsAt: '2026-11-30T00:00:00.000Z'
+          startsAt: dayOffset(-2),
+          endsAt: dayOffset(2)
         }
       ],
       announcements: [

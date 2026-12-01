@@ -5,6 +5,7 @@ import { Card } from '../../components/Card';
 import { Badge } from '../../components/Badge';
 import { EmptyState } from '../../components/EmptyState';
 import { formatDate } from '../../utils/helpers';
+import { getRoleTerms } from '../../utils/roleTerms';
 import { getApplicationsByStudent } from '../../services/applicationService';
 import { getMentorName } from '../../services/supabaseService';
 import {
@@ -32,10 +33,15 @@ export function StudentApplications() {
   const { currentUser, applications, opportunities, programs, events } = state;
   const navigate = useNavigate();
 
-  const myApplications = useMemo(
-    () => getApplicationsByStudent(applications, currentUser?.id),
-    [applications, currentUser?.id]
-  );
+  // Dream Academy programmes belong to the Trainee portal; an OJT/Intern is
+  // placed at a company and must never see one here.
+  const terms = getRoleTerms(currentUser?.role);
+
+  const myApplications = useMemo(() => {
+    const mine = getApplicationsByStudent(applications, currentUser?.id);
+    if (terms.isTrainee) return mine;
+    return mine.filter((app) => !(app.programId || app.program_id));
+  }, [applications, currentUser?.id, terms.isTrainee]);
 
   /**
    * "Done" is derived from the clock, not stored. A page left open past the
@@ -70,7 +76,7 @@ export function StudentApplications() {
    * sections honest: both come from the same date-aware call.
    */
   const resolved = useMemo(() => {
-    const listings = { opportunities, programs, events };
+    const listings = { opportunities, events, programs: terms.isTrainee ? programs : [] };
 
     const withListing = myApplications.map((application) => ({
       application,
@@ -106,7 +112,7 @@ export function StudentApplications() {
         })
       };
     });
-  }, [myApplications, opportunities, programs, events, hours.required, hours.rendered, hours.hasHours, now]);
+  }, [myApplications, opportunities, programs, events, terms.isTrainee, hours.required, hours.rendered, hours.hasHours, now]);
 
   const groups = useMemo(() => {
     const ongoing = [];

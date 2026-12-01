@@ -47,7 +47,32 @@ export function StudentDashboard() {
   // "OJT / Experience" for an OJT/Intern, plain "Experience" for a Trainee.
   const terms = getRoleTerms(currentUser?.role);
 
-  const myApplications = getApplicationsByStudent(applications, currentUser?.id);
+  /**
+   * Dream Academy programmes are Trainee-only.
+   *
+   * An OJT/Intern is placed at a company, so a programme is never theirs to
+   * see - but `state.programs` is loaded for every signed-in account and the
+   * shared helpers happily resolved a leftover `program_id` row. The result
+   * was a programme title showing up as "Active Application" and again inside
+   * the OJT / Experience card on the OJT dashboard. Scoping both the rows and
+   * the listings to the role removes the leak at the source, so every card on
+   * this page agrees about which catalogue it is reading.
+   */
+  const myApplications = useMemo(() => {
+    const mine = getApplicationsByStudent(applications, currentUser?.id);
+    if (terms.isTrainee) return mine;
+    return mine.filter((app) => !(app.programId || app.program_id));
+  }, [applications, currentUser?.id, terms.isTrainee]);
+
+  /** The catalogue this portal is allowed to read, in one object. */
+  const roleListings = useMemo(
+    () => ({
+      opportunities,
+      events,
+      programs: terms.isTrainee ? programs : []
+    }),
+    [opportunities, events, programs, terms.isTrainee]
+  );
 
   /**
    * Every application still in play - pending AND approved-but-unfinished.
@@ -59,17 +84,16 @@ export function StudentDashboard() {
    */
   const activeApplications = useMemo(
     () => myApplications.filter((app) => isApplicationInPlay(app, {
-      listing: findApplicationListing(app, { opportunities, programs, events })
+      listing: findApplicationListing(app, roleListings)
     })),
-    [myApplications, opportunities, programs, events]
+    [myApplications, roleListings]
   );
   const activeApplication = activeApplications[0];
 
   /** Which application the "more info" dialog is showing. */
   const [selectedApplication, setSelectedApplication] = useState(null);
 
-  const listingTitle = (app) =>
-    getApplicationListingTitle(app, { opportunities, programs, events });
+  const listingTitle = (app) => getApplicationListingTitle(app, roleListings);
 
   const myOJT = getOJTByStudent(ojtRecords, currentUser?.id);
   const myRequirements = requirements.filter(req => req.studentId === currentUser?.id);
@@ -89,10 +113,8 @@ export function StudentDashboard() {
     // Applications. Deriving them here instead would let the two screens
     // disagree about whether an experience has finished.
     const entries = deriveExperienceEntries({
-      applications,
-      programs,
-      opportunities,
-      events,
+      applications: myApplications,
+      ...roleListings,
       currentUser,
       requiredHours,
       renderedHours
@@ -107,7 +129,7 @@ export function StudentDashboard() {
         completedAt: myOJT?.completionDate || entry.completedAt
       })
     }));
-  }, [applications, programs, opportunities, events, currentUser, myOJT]);
+  }, [myApplications, roleListings, currentUser, myOJT]);
 
   /** Rendered-vs-required hours, shared by the experience card and its bar. */
   const progress = useMemo(() => {

@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { supabase, toCamelCase } from '../config/supabase';
-import { normalizeStatus } from './supabaseService';
+import { normalizeStatus, resolveUserName } from './supabaseService';
 import { validatePassword } from '../utils/password';
 
 /**
@@ -880,10 +880,19 @@ export const getMentorOverview = async () => {
   };
 };
 
-/** Lookup table so a queue row can show a name instead of a uuid. */export const buildStudentNameMap = (students) => {
+/**
+ * Lookup table so a queue row can show a name instead of a uuid.
+ *
+ * Uses the same resolver as the admin queues (`resolveUserName`) instead of its
+ * own `fullName || email` chain: a student with a first/last name but no
+ * composed `full_name` used to read "juan.santos" here and "Juan Santos" on the
+ * admin's OT Approvals screen, for the same request.
+ */
+export const buildStudentNameMap = (students) => {
   const map = new Map();
   (students || []).forEach((student) => {
-    map.set(student.id, student.fullName || student.email || 'Student');
+    if (!student?.id) return;
+    map.set(student.id, resolveUserName(student));
   });
   return map;
 };

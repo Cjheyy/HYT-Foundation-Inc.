@@ -227,7 +227,7 @@ export const CERTIFICATE_TYPES = [
 export const HYT_BRANDING = {
   organization: 'HYT Foundation Inc.',
   tagline: 'Bringing the Next Generation Forward',
-  founder: 'Mrs. Hydee Tabao',
+  founder: 'Mrs. Heddy Tabao',
   founderTitle: 'Founder & CEO'
 };
 
